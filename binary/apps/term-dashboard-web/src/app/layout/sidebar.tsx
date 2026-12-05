@@ -1,3 +1,4 @@
+import type { TdPlatform } from '@dev-toolchain/term-config';
 import { NAV, type NavItem } from '../nav';
 import { Link, useRouter } from '../router';
 import { cn } from '../../lib/utils';
@@ -5,6 +6,11 @@ import { cn } from '../../lib/utils';
 export interface SidebarFeatures {
   gnomeTerminal: boolean;
   zsh: boolean;
+  /**
+   * The server's platform; null until the inventory is in, when only the
+   * entries every platform has are shown.
+   */
+  platform: TdPlatform | null;
 }
 
 interface SidebarNavProps {
@@ -14,6 +20,12 @@ interface SidebarNavProps {
 }
 
 function visible(item: NavItem, features: SidebarFeatures): boolean {
+  if (
+    item.platforms &&
+    (features.platform === null || !item.platforms.includes(features.platform))
+  ) {
+    return false;
+  }
   if (item.requires === 'gnome-terminal') return features.gnomeTerminal;
   if (item.requires === 'zsh') return features.zsh;
   return true;

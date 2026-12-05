@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { StatePanel } from '../components/state-panel';
 import { OverviewPage } from '../features/overview/overview-page';
 import { NotFoundPage } from '../features/placeholder/not-found-page';
+import { POWERSHELL_ROUTES } from './nav';
 
 // Each page is its own chunk; xterm.js and Monaco load only with the pages
 // (and dialogs) that use them.
@@ -23,6 +24,16 @@ const TerminalSettingsPage = lazy(() =>
 const ShellPage = lazy(() =>
   import('../features/shells/shell-page').then((m) => ({
     default: m.ShellPage,
+  })),
+);
+const WindowsTerminalPage = lazy(() =>
+  import('../features/windows-terminal/windows-terminal-page').then((m) => ({
+    default: m.WindowsTerminalPage,
+  })),
+);
+const PowerShellPage = lazy(() =>
+  import('../features/powershell/powershell-page').then((m) => ({
+    default: m.PowerShellPage,
   })),
 );
 const BackupsPage = lazy(() =>
@@ -59,6 +70,14 @@ export function renderRoute(path: string): ReactNode {
       return page(<ShellPage key="bash" shell="bash" />);
     case '/shells/zsh':
       return page(<ShellPage key="zsh" shell="zsh" />);
+    case POWERSHELL_ROUTES.powershell_profile:
+      return page(
+        <PowerShellPage key="powershell" fileId="powershell_profile" />,
+      );
+    case POWERSHELL_ROUTES.pwsh_profile:
+      return page(<PowerShellPage key="pwsh" fileId="pwsh_profile" />);
+    case '/windows-terminal':
+      return page(<WindowsTerminalPage />);
     case '/backups':
       return page(<BackupsPage />);
     default:

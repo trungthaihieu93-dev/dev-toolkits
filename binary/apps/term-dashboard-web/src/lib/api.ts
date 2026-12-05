@@ -48,6 +48,8 @@ export interface ApiEvents {
 const FILE_WRITE_ROUTES = [
   /^\/api\/ghostty\/(preview|save)$/,
   /^\/api\/shells\/[^/]+\/(config|raw)\/(preview|save)$/,
+  /^\/api\/powershell\/(config|raw)\/(preview|save)$/,
+  /^\/api\/windows-terminal\/[^/]+\/(preview|save)$/,
   /^\/api\/backups\/files\/[^/]+\/[^/]+\/(preview|restore)$/,
 ];
 

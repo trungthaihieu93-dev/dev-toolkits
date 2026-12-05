@@ -1,8 +1,10 @@
 import type {
   ConfigFileRef,
   GSettingsTerminalInfo,
+  PowerShellInfo,
   ShellInfo,
   TerminalInventory,
+  WindowsTerminalInfo,
 } from '@dev-toolchain/term-config';
 import { ArrowRightIcon, RotateCwIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -15,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/card';
+import { POWERSHELL_ROUTES } from '../../app/nav';
 import { Link } from '../../app/router';
 import { useInventory } from '../../app/shell-data';
 import { describeError } from '../../lib/api';
@@ -165,6 +168,63 @@ function ShellCard({ shell }: { shell: ShellInfo }) {
   );
 }
 
+function WindowsTerminalCard({ info }: { info: WindowsTerminalInfo }) {
+  const installed = info.files.some((f) => f.exists);
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center gap-2">
+        <CardTitle>Windows Terminal</CardTitle>
+        <Installed yes={installed} />
+        {installed && <CardLink to="/windows-terminal" label="Configure" />}
+      </CardHeader>
+      <CardContent>
+        <dl className="flex flex-col gap-2">
+          <Field label="Settings">
+            <Files files={info.files} />
+          </Field>
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PowerShellCard({ ps }: { ps: PowerShellInfo }) {
+  return (
+    <Card>
+      <CardHeader className="flex-row flex-wrap items-center gap-2">
+        <CardTitle>{ps.label}</CardTitle>
+        <Installed yes={ps.installed} />
+        <CardLink to={POWERSHELL_ROUTES[ps.fileId]} label="Configure" />
+      </CardHeader>
+      <CardContent>
+        <dl className="flex flex-col gap-2">
+          <Field label="Binary">{ps.binary ?? '—'}</Field>
+          <Field label="Profile">
+            <span className="break-all">{ps.path}</span>
+            {!ps.exists && (
+              <span className="text-xs text-muted-foreground"> (missing)</span>
+            )}
+          </Field>
+          <Field label="Managed block">
+            {ps.managedBlock ? (
+              <span className="text-run">present</span>
+            ) : (
+              <span className="text-muted-foreground">not added yet</span>
+            )}
+          </Field>
+          <Field label="Last backup">
+            {ps.lastBackup ? (
+              formatBackupTs(ps.lastBackup)
+            ) : (
+              <span className="text-muted-foreground">none</span>
+            )}
+          </Field>
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
 function RecentActivity() {
   const commands = useActivityCommands();
   const recent = commands.slice(-10).reverse();
@@ -254,24 +314,34 @@ export function OverviewPage() {
         <>
           <Section title="Terminals">
             <div className="grid gap-3 lg:grid-cols-2">
-              <GhosttyCard inv={inventory.data} />
+              {inventory.data.platform !== 'windows' && (
+                <GhosttyCard inv={inventory.data} />
+              )}
               {inventory.data.terminals
                 .filter((t) => t.kind === 'ptyxis' || t.installed)
                 .map((t) => (
                   <GSettingsCard key={t.kind} term={t} />
                 ))}
+              {inventory.data.windowsTerminal && (
+                <WindowsTerminalCard info={inventory.data.windowsTerminal} />
+              )}
             </div>
           </Section>
           <Section title="Shells">
-            <p className="-mt-1 text-sm text-muted-foreground">
-              Login shell:{' '}
-              <code className="font-mono text-foreground">
-                {inventory.data.loginShell ?? 'unknown'}
-              </code>
-            </p>
+            {inventory.data.platform !== 'windows' && (
+              <p className="-mt-1 text-sm text-muted-foreground">
+                Login shell:{' '}
+                <code className="font-mono text-foreground">
+                  {inventory.data.loginShell ?? 'unknown'}
+                </code>
+              </p>
+            )}
             <div className="grid gap-3 lg:grid-cols-2">
               {inventory.data.shells.map((s) => (
                 <ShellCard key={s.shell} shell={s} />
+              ))}
+              {(inventory.data.powershell ?? []).map((ps) => (
+                <PowerShellCard key={ps.fileId} ps={ps} />
               ))}
             </div>
           </Section>

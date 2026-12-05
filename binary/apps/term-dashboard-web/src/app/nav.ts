@@ -1,3 +1,4 @@
+import type { PowerShellFileId, TdPlatform } from '@dev-toolchain/term-config';
 import {
   ArchiveIcon,
   GhostIcon,
@@ -14,6 +15,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Shown only when the inventory reports it (GNOME Terminal, zsh). */
   requires?: 'gnome-terminal' | 'zsh';
+  /** Shown only on these platforms (every platform when absent). */
+  platforms?: readonly TdPlatform[];
 }
 
 export interface NavGroup {
@@ -21,30 +24,68 @@ export interface NavGroup {
   items: NavItem[];
 }
 
+const POSIX: readonly TdPlatform[] = ['linux', 'macos'];
+
+/** The page of each PowerShell profile. */
+export const POWERSHELL_ROUTES: Readonly<Record<PowerShellFileId, string>> = {
+  powershell_profile: '/shells/powershell',
+  pwsh_profile: '/shells/pwsh',
+};
+
 export const NAV: NavGroup[] = [
   { items: [{ path: '/', label: 'Overview', icon: LayoutDashboardIcon }] },
   {
     label: 'Terminals',
     items: [
-      { path: '/ghostty', label: 'Ghostty', icon: GhostIcon },
-      { path: '/ptyxis', label: 'Ptyxis', icon: MonitorIcon },
+      { path: '/ghostty', label: 'Ghostty', icon: GhostIcon, platforms: POSIX },
+      {
+        path: '/ptyxis',
+        label: 'Ptyxis',
+        icon: MonitorIcon,
+        platforms: ['linux'],
+      },
       {
         path: '/gnome-terminal',
         label: 'GNOME Terminal',
         icon: MonitorIcon,
         requires: 'gnome-terminal',
+        platforms: ['linux'],
+      },
+      {
+        path: '/windows-terminal',
+        label: 'Windows Terminal',
+        icon: MonitorIcon,
+        platforms: ['windows'],
       },
     ],
   },
   {
     label: 'Shells',
     items: [
-      { path: '/shells/bash', label: 'bash', icon: SquareTerminalIcon },
+      {
+        path: '/shells/bash',
+        label: 'bash',
+        icon: SquareTerminalIcon,
+        platforms: POSIX,
+      },
       {
         path: '/shells/zsh',
         label: 'zsh',
         icon: SquareTerminalIcon,
         requires: 'zsh',
+        platforms: POSIX,
+      },
+      {
+        path: POWERSHELL_ROUTES.powershell_profile,
+        label: 'PowerShell 5.1',
+        icon: SquareTerminalIcon,
+        platforms: ['windows'],
+      },
+      {
+        path: POWERSHELL_ROUTES.pwsh_profile,
+        label: 'PowerShell 7',
+        icon: SquareTerminalIcon,
+        platforms: ['windows'],
       },
     ],
   },

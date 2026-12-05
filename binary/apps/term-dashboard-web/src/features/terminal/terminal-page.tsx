@@ -15,6 +15,7 @@ import { Button } from '../../components/ui/button';
 import { useInventory } from '../../app/shell-data';
 import { describeError, useApi } from '../../lib/api';
 import { useTheme } from '../../lib/theme';
+import { LimitedTerminalNotice } from './limited-terminal-notice';
 
 type Session =
   | { state: 'connecting' }
@@ -296,6 +297,11 @@ export function TerminalPage() {
             'td cannot start a terminal on this machine.'}
         </StatePanel>
       )}
+      {inventory.status === 'ready' &&
+        inventory.data.pty.available &&
+        inventory.data.pty.limited && (
+          <LimitedTerminalNotice limits={inventory.data.pty.limited} />
+        )}
       {inventory.status === 'ready' && inventory.data.pty.available && (
         <TerminalView token={api.token} />
       )}

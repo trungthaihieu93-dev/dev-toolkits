@@ -91,7 +91,7 @@ const INVENTORY: TerminalInventory = {
   pty: { available: true },
 };
 
-function fakeApi(): ApiClient {
+function fakeApi(inventory: TerminalInventory = INVENTORY): ApiClient {
   const unused = () => Promise.reject(new Error('unused'));
   return {
     token: 'session-token',
@@ -102,7 +102,7 @@ function fakeApi(): ApiClient {
       Promise.resolve({ app: 'term-dashboard', version: '0', pid: 1 }),
     settings: unused,
     updateSettings: unused,
-    inventory: () => Promise.resolve(INVENTORY),
+    inventory: () => Promise.resolve(inventory),
   } as unknown as ApiClient;
 }
 
@@ -129,9 +129,9 @@ afterEach(() => {
   events.length = 0;
 });
 
-async function mount() {
+async function mount(inventory: TerminalInventory = INVENTORY) {
   const view = render(
-    <ApiContext.Provider value={fakeApi()}>
+    <ApiContext.Provider value={fakeApi(inventory)}>
       <ThemeProvider
         backend={{
           load: () => new Promise(() => undefined),
@@ -152,6 +152,30 @@ async function mount() {
 }
 
 describe('TerminalPage', () => {
+  it('shows no notice for a real pty', async () => {
+    await mount();
+    expect(
+      screen.queryByRole('note', { name: /limited terminal/i }),
+    ).toBeNull();
+  });
+
+  it('lists the limits of the Windows pipe terminal above it', async () => {
+    await mount({
+      ...INVENTORY,
+      platform: 'windows',
+      pty: {
+        available: true,
+        limited: ['Ctrl+C restarts PowerShell.', 'No tab completion.'],
+      },
+    });
+    const note = screen.getByRole('note', {
+      name: 'Limited terminal on Windows',
+    });
+    expect(note.textContent).toContain('Ctrl+C restarts PowerShell.');
+    expect(note.textContent).toContain('No tab completion.');
+    expect(sockets).toHaveLength(1);
+  });
+
   it('raises faint ANSI colours to 4.5:1', async () => {
     await mount();
     expect(terms[0].options.minimumContrastRatio).toBe(4.5);

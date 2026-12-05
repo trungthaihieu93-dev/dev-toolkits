@@ -1,8 +1,9 @@
 /**
  * Monaco from the local `monaco-editor` package (never a CDN): the editor
- * API, the editor contributions (find, folding, diff editor, ...), the shell
- * language only, and the editor worker bundled by Vite. Language workers
- * (TypeScript, JSON, CSS, HTML) are not included.
+ * API, the editor contributions (find, folding, diff editor, ...), the
+ * shell and PowerShell languages, JavaScript highlighting for Windows
+ * Terminal's JSON with comments, and the editor worker bundled by Vite.
+ * Language workers (TypeScript, JSON, CSS, HTML) are not included.
  *
  * Imported only by the lazy editor chunk, so the main bundle stays small.
  */
@@ -10,6 +11,8 @@ import { loader } from '@monaco-editor/react';
 import type { ThemeMode } from '@dev-toolchain/term-config';
 import * as monaco from 'monaco-editor/editor/editor.api';
 import 'monaco-editor/features/register.all';
+import 'monaco-editor/languages/definitions/javascript/register';
+import 'monaco-editor/languages/definitions/powershell/register';
 import 'monaco-editor/languages/definitions/shell/register';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
 import { monacoThemeFromTokens, monacoThemeName } from './monaco-theme';
