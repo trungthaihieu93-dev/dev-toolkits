@@ -226,6 +226,10 @@ async function runSelected(
   deps.out.write('\n');
   logger.log(`Review (user: ${ctx.user}${config.dryRun ? ', dry run' : ''})`);
   deps.out.write(renderReview(plan));
+  if (platform.pm === 'pacman')
+    logger.warn(
+      'preparing the system runs a full `pacman -Syu` first (Arch does not support partial upgrades)',
+    );
   const elevation = elevationError(plan, platform, ctx);
   if (elevation) {
     if (!config.dryRun) {

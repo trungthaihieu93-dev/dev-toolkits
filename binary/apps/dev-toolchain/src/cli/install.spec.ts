@@ -316,6 +316,21 @@ describe('runInstall: execution', () => {
     expect(noCurl.err.text).toContain('curl is required');
   });
 
+  it('warns in the review that Arch gets a full pacman -Syu', async () => {
+    const deps = testDeps({ detectPlatform: () => testPlatforms.pacman });
+    expect(
+      await runInstall(
+        parseRunConfig(['go'], { yes: true, defaults: true, dryRun: true }),
+        deps,
+      ),
+    ).toBe(0);
+    expect(deps.err.text).toContain('runs a full');
+    expect(deps.err.text).toContain('pacman -Syu');
+    expect(deps.runner.calls[0]?.label).toBe(
+      'pacman -Syu (full system upgrade)',
+    );
+  });
+
   describe('on Windows', () => {
     const win = (isRoot: boolean, extra: Partial<ProgramDeps> = {}) =>
       testDeps({

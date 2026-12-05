@@ -36,7 +36,7 @@ contrast table there: text pairs need at least 4.5:1, non-text UI 3:1.
 
 `scripts/gen-toolchains.ts` runs the CLI from source
 (`bun ../binary/apps/dev-toolchain/src/main.ts list --json`) and writes
-`src/content/docs/ubuntu/toolchains/<id>.md` and `src/data/toolchains.json`
+`src/content/docs/toolchains/<id>.md` and `src/data/toolchains.json`
 through the pure renderer in `scripts/render-toolchains.ts`. Both outputs are
 gitignored. To change a toolchain page, change the catalog in
 `binary/libs/toolchains`, not the generated file.

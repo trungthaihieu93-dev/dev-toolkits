@@ -1,0 +1,81 @@
+---
+title: macOS prerequisites
+description: Install the Xcode Command Line Tools and Node.js 22.13 or newer (or bun) before running dev-toolchain on macOS.
+sidebar:
+  label: Prerequisites
+---
+
+import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
+
+`dev-toolchain` runs with `npx` (Node.js 22.13 or newer) or with `bunx`
+(bun) on Apple Silicon and Intel Macs running a macOS release that
+[Homebrew supports](https://docs.brew.sh/Installation).
+
+| You need | Why |
+| --- | --- |
+| The Xcode Command Line Tools | Compilers, `git` and `make`; Homebrew needs them too |
+| An administrator account | The Homebrew installer and the JDK link step ask for your password through `sudo` |
+| **Node.js 22.13 or newer** (for `npx`) **or bun** (for `bunx`) | Runs the CLI |
+
+Homebrew itself is optional: when `brew` is missing, `dev-toolchain` installs
+it first, as your user, with the official installer.
+
+## Install the Command Line Tools
+
+```sh title="Terminal"
+xcode-select --install
+```
+
+A window opens; finish that install before running `dev-toolchain`. If the
+tools are missing when you run it, it opens the same window and stops with a
+message to rerun afterwards.
+
+## Install Node.js or bun
+
+Pick one. Both install into your home folder and need no `sudo`.
+
+<Tabs syncKey="runner">
+<TabItem label="Node.js with nvm">
+
+<Steps>
+
+1. Install [nvm](https://github.com/nvm-sh/nvm) with the command from the
+   [nvm install guide](https://github.com/nvm-sh/nvm#installing-and-updating)
+   (check there for the newest version tag):
+
+   ```sh title="Terminal"
+   curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
+   ```
+
+2. Open a new terminal (zsh reads the line nvm added), then install the
+   current Node.js LTS release:
+
+   ```sh title="Terminal"
+   nvm install --lts
+   nvm alias default 'lts/*'
+   node --version   # v22.13.0 or newer
+   ```
+
+</Steps>
+
+</TabItem>
+<TabItem label="bun">
+
+```sh title="Terminal"
+curl -fsSL https://bun.sh/install | bash
+exec $SHELL -l
+bun --version
+```
+
+</TabItem>
+</Tabs>
+
+<Aside type="tip" title="Run it as yourself">
+	Homebrew refuses to run as root, so run `npx dev-toolchain` without `sudo`.
+	The few steps that need root (for example linking a JDK into
+	`/Library/Java/JavaVirtualMachines`) ask for your password themselves.
+</Aside>
+
+## Next
+
+Continue with the [macOS quick start](/macos/quick-start/).

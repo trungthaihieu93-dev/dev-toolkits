@@ -37,8 +37,12 @@ Run `npx dev-toolchain` in a terminal and it asks, in order:
 
 4. **Dependencies.** Some choices add toolchains, which are then asked about
    too: `bun-tools` adds `nvm-bun` when bun is missing, `jenv` adds `java`
-   when no JDK is in `/usr/lib/jvm`, the `java` add-on `jenv` adds `jenv`, and
-   the `flutter` add-on `android-sdk` adds `android`.
+   when no JDK is installed, the `java` add-on `jenv` adds `jenv` (Linux and
+   macOS), and the `flutter` add-on `android-sdk` adds `android`.
+
+   Menus, `--all` and `--opt` only offer what your system supports: `jenv`
+   does not exist on Windows, for example, and the docker `group` option is
+   Linux only. Asking for one of them is a usage error (exit code 2).
 
 5. **Android SDK licenses.** When `android` is selected, the CLI asks you to
    accept the Android SDK licenses. Declining marks `android` as failed; the
@@ -72,7 +76,7 @@ Run `npx dev-toolchain` in a terminal and it asks, in order:
 ### Setting options with `--opt`
 
 `--opt` takes `<id>.<key>=<value>`. The keys, choices and defaults of every
-toolchain are in the [toolchain reference](/ubuntu/toolchains/) and in
+toolchain are in the [toolchain reference](/toolchains/) and in
 `npx dev-toolchain list`.
 
 - **select** options take one value: `--opt rust.toolchain=nightly`.
@@ -99,7 +103,7 @@ npx dev-toolchain java go --defaults --dry-run
 # Rust nightly without add-ons; other Rust options keep their defaults.
 npx dev-toolchain --only rust --opt rust.toolchain=nightly --opt rust.addons= --defaults --dry-run
 
-# Python without the add-ons, Docker without the docker group.
+# Python without the add-ons; on Linux, Docker without the docker group.
 npx dev-toolchain --only python,docker --opt python.addons= --opt docker.group=false --defaults --dry-run
 
 # Every toolchain with its defaults. -y accepts the Android SDK licenses
@@ -114,10 +118,10 @@ npx dev-toolchain --all --defaults -y --dry-run
 	preview it with `--dry-run` first.
 </Aside>
 
-### Running as root
+### Running as root or administrator
 
-Run the CLI as your normal user; it uses `sudo` only for the steps that need
-it. `sudo npx dev-toolchain` also works: user-level tools then install for
+On Linux and macOS, run the CLI as your normal user; it uses `sudo` only for
+the steps that need it. `sudo npx dev-toolchain` also works: user-level tools then install for
 the user who ran `sudo` (`SUDO_USER`), or for `--user <name>`.
 
 `--user` is rejected when you are not root, except with `--dry-run`, where it
@@ -127,26 +131,33 @@ only prints the scripts for that user:
 npx dev-toolchain --only go --defaults --user "$(id -un)" --dry-run
 ```
 
+On Windows there is no `--user`: the CLI always installs for the current
+account. Run it from a normal terminal; only `cpp`, `docker` and `nvm-bun`
+need a terminal opened with **Run as administrator** (see
+[Windows prerequisites](/windows/prerequisites/#elevation)).
+
 ## Listing the catalog
 
 ```sh title="Terminal"
-npx dev-toolchain list          # ids, labels, descriptions and --opt keys with defaults
-npx dev-toolchain list --json   # the same catalog as JSON
+npx dev-toolchain list          # what this system offers: ids, labels, --opt keys with defaults
+npx dev-toolchain list --json   # every toolchain on every system, as JSON
 ```
 
 `list --json` prints an array of toolchains in install order. Each entry has
-`id`, `label`, `description`, `requires` (toolchains it needs),
+`id`, `label`, `description`, `platforms` (`linux`, `macos`, `windows`:
+where it can be installed), `requires` (toolchains it needs),
 `addonImplies` (add-on value to the toolchain it selects) and `options`. Each
 option has a `key`, a `kind` (`select`, `multi` or `confirm`), a `label`, a
 `default` and, for `select` and `multi`, `choices` of `{ value, label, hint }`.
+An option or choice that only some systems offer also has `platforms`.
 Add-ons are the `multi` option with the key `addons`. This site's
-[toolchain reference](/ubuntu/toolchains/) is generated from this output.
+[toolchain reference](/toolchains/) is generated from this output.
 
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | `0` | Success, nothing selected, or the review was declined. |
-| `1` | A toolchain failed, `apt-get update` failed, the platform is not Linux, or the current or target user has no passwd entry or home directory. |
-| `2` | Usage error: an unknown flag or id, `--all` with ids, a bad `--opt`, an `--opt` for a toolchain that is not selected, `bun-tools` with `nvm-bun.bun=false` while bun is not installed, no TTY for the menu, or no usable target user (`--user` without root, root without `SUDO_USER` or `--user`, an unknown user). |
+| `1` | A toolchain failed, preparing the system failed (for example `apt-get update`, or winget missing on Windows), the operating system is not Linux, macOS or Windows, or the current or target user cannot be resolved. |
+| `2` | Usage error: an unknown flag or id, `--all` with ids, a bad `--opt`, an `--opt` for a toolchain that is not selected, `bun-tools` with `nvm-bun.bun=false` while bun is not installed, no TTY for the menu, a toolchain or option your system does not offer, no usable target user (`--user` without root, root without `SUDO_USER` or `--user`, an unknown user, `--user` on Windows), or, on Windows, a toolchain that needs an elevated terminal in a normal one. |
 | `130` | Cancelled with Ctrl+C at a prompt. |

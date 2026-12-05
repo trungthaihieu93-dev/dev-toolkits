@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Fixes for common dev-toolchain problems - sudo prompts, PATH not updated, no TTY, non-apt systems, add-on warnings and re-runs.
+description: Fixes for common dev-toolchain problems - sudo prompts, elevation on Windows, PATH not updated, no TTY, unsupported systems, add-on warnings and re-runs.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -12,12 +12,12 @@ which only new shells read. Open a new terminal, or log out and back in. The
 docker group in particular needs a new login session before `docker` works
 without `sudo`.
 
-## sudo asks for a password, or fails
+## sudo asks for a password, or fails (Linux, macOS)
 
 The CLI runs as your user and calls `sudo` only for root steps. `sudo` asks
 once, before the first root step, and the CLI keeps it fresh for the rest of
-the run. If your user cannot use `sudo`, the first root step
-(`apt-get update`) fails and the run stops with exit code 1. Either get sudo
+the run. If your user cannot use `sudo`, the first root step (on Linux,
+preparing the package manager) fails and the run stops with exit code 1. Either get sudo
 rights, or run the whole CLI as root for your user:
 
 ```sh title="Terminal"
@@ -47,13 +47,29 @@ Without a terminal the option prompts and the review are skipped too, so the
 defaults and your `--opt` values apply. Android needs `-y` to accept its SDK
 licenses when there is no terminal.
 
-## Not Debian or Ubuntu
+## `needs an elevated terminal` (Windows)
 
-- On a platform other than Linux, the CLI stops with
-  `dev-toolchain only runs on Linux (Debian/Ubuntu)` and exit code 1.
-- On a Linux system without apt, it warns
-  `apt not found: components that need it will fail`, and each toolchain
-  that needs apt fails with `<id> needs apt (Debian/Ubuntu): apt-get not found`.
+`cpp`, `docker` and `nvm-bun` install machine-wide. From a normal terminal,
+a run that includes one of them stops after the review with exit code 2 and
+names them. Open PowerShell with **Run as administrator** and run the same
+command there, or deselect them. See
+[Windows prerequisites](/windows/prerequisites/#elevation).
+
+## `not available on <system>`
+
+A toolchain your system does not offer was selected, for example `jenv` on
+Windows. An option your system does not offer (for example
+`--opt docker.group=false` on macOS) is reported as `unknown option`. Run
+`npx dev-toolchain list` to see what your system offers.
+
+## Unsupported system
+
+- On an operating system other than Linux, macOS or Windows, the CLI stops
+  with `unsupported operating system` and exit code 1.
+- On a Linux system without apt, dnf or pacman, it warns
+  `no apt, dnf or pacman found: components that need one will fail`, and each
+  toolchain that needs a package manager fails with
+  `<id> needs apt, dnf, pacman: no supported package manager found`.
 
 ## `unknown toolchain` or a bad `--opt`
 
@@ -66,7 +82,7 @@ npx dev-toolchain list
 
 An `--opt` must target a selected toolchain (or one that your choices add,
 such as `jenv` from the `java` add-on `jenv`). The
-[toolchain reference](/ubuntu/toolchains/) lists every key and value.
+[toolchain reference](/toolchains/) lists every key and value.
 
 ## An add-on shows up under `warnings`
 
@@ -96,7 +112,7 @@ duplicate your shell configuration. The `# >>> name >>>` blocks in your rc
 files are added only when missing, and the `/etc/profile.d/devtools-<name>.sh`
 files are rewritten in place. They are the same markers as
 `install-toolchains.sh`, so a machine set up by the bash script is recognised
-too. See [How it works](/ubuntu/how-it-works/).
+too. See [How it works](/how-it-works/).
 
 <Aside type="tip">
 	When in doubt, add `--dry-run`: it prints exactly what would run and changes

@@ -18,6 +18,7 @@ const fixture = [
 		id: 'alpha',
 		label: 'Alpha | SDK',
 		description: 'alpha tools -> /opt/alpha, shell init in ~/.bashrc and ~/.zshrc',
+		platforms: ['windows', 'linux', 'macos'],
 		requires: [],
 		addonImplies: { beta: 'beta' },
 		options: [
@@ -27,11 +28,11 @@ const fixture = [
 				label: 'Channel',
 				choices: [
 					{ value: 'stable', label: 'stable' },
-					{ value: 'edge', label: 'Edge', hint: 'nightly | unsupported' },
+					{ value: 'edge', label: 'Edge', hint: 'nightly | unsupported', platforms: ['linux'] },
 				],
 				default: 'stable',
 			},
-			{ key: 'shell', kind: 'confirm', label: 'Add shell init', default: true },
+			{ key: 'shell', kind: 'confirm', label: 'Add shell init', default: true, platforms: ['linux', 'macos'] },
 			{
 				key: 'addons',
 				kind: 'multi',
@@ -49,6 +50,7 @@ const fixture = [
 		id: 'beta',
 		label: 'Beta',
 		description: 'beta runtime',
+		platforms: ['linux', 'macos'],
 		requires: ['alpha'],
 		addonImplies: {},
 		options: [
@@ -74,7 +76,7 @@ function render(raw: unknown = fixture) {
 }
 
 function page(id: string, raw: unknown = fixture): string[] {
-	const content = render(raw).byPath.get(`src/content/docs/ubuntu/toolchains/${id}.md`);
+	const content = render(raw).byPath.get(`src/content/docs/toolchains/${id}.md`);
 	if (content === undefined) throw new Error(`no page for ${id}`);
 	return content.split('\n');
 }
@@ -83,8 +85,8 @@ describe('renderToolchains', () => {
 	test('writes one page per toolchain in catalog order, then the data file', () => {
 		const { files } = render();
 		expect(files.map((f) => f.path)).toEqual([
-			'src/content/docs/ubuntu/toolchains/alpha.md',
-			'src/content/docs/ubuntu/toolchains/beta.md',
+			'src/content/docs/toolchains/alpha.md',
+			'src/content/docs/toolchains/beta.md',
 			DATA_FILE,
 		]);
 		const data = JSON.parse(files[2]!.content);
@@ -125,9 +127,9 @@ describe('renderToolchains', () => {
 		const lines = page('alpha');
 		expect(lines).toContain('| Option | Kind | Choices | Default |');
 		expect(lines).toContain(
-			'| `alpha.channel`<br>Channel | select (one value) | `stable`<br>`edge` Edge (nightly \\| unsupported) | `stable` |',
+			'| `alpha.channel`<br>Channel | select (one value) | `stable`<br>`edge` Edge (nightly \\| unsupported) (Linux only) | `stable` |',
 		);
-		expect(lines).toContain('| `alpha.shell`<br>Add shell init | confirm (yes/no) | `true`, `false` | `true` |');
+		expect(lines).toContain('| `alpha.shell`<br>Add shell init (Linux and macOS only) | confirm (yes/no) | `true`, `false` | `true` |');
 		expect(lines).toContain('| `alpha.addons`<br>Add-ons | multi (comma list) | [see Add-ons](#add-ons) | `lint` |');
 	});
 
@@ -142,24 +144,24 @@ describe('renderToolchains', () => {
 		expect(lines).toContain('- `lint` Linter (apt) **Default.**');
 		expect(lines).toContain('- `fmt`');
 		expect(lines).toContain(
-			'- `beta` Beta bridge (selects the beta component) Also selects the [`beta`](/ubuntu/toolchains/beta/) toolchain.',
+			'- `beta` Beta bridge (selects the beta component) Also selects the [`beta`](/toolchains/beta/) toolchain.',
 		);
 		expect(page('beta')).toContain('This toolchain has no add-ons.');
 	});
 
 	test('dependencies section explains requires and addonImplies', () => {
 		expect(page('beta')).toContain(
-			'- Requires [`alpha`](/ubuntu/toolchains/alpha/): selecting `beta` also selects `alpha` unless it is already installed.',
+			'- Requires [`alpha`](/toolchains/alpha/): selecting `beta` also selects `alpha` unless it is already installed.',
 		);
-		expect(page('alpha').some((l) => l.startsWith('- The add-on `beta` selects the [`beta`](/ubuntu/toolchains/beta/) toolchain'))).toBe(true);
+		expect(page('alpha').some((l) => l.startsWith('- The add-on `beta` selects the [`beta`](/toolchains/beta/) toolchain'))).toBe(true);
 	});
 
 	test('links back to the reference index', () => {
-		expect(page('beta').some((l) => l.startsWith('Back to the [toolchain reference](/ubuntu/toolchains/).'))).toBe(true);
+		expect(page('beta').some((l) => l.startsWith('Back to the [toolchain reference](/toolchains/).'))).toBe(true);
 	});
 
 	test('a toolchain without options says so and has no --opt example', () => {
-		const raw = [{ id: 'gamma', label: 'Gamma', description: 'gamma', requires: [], addonImplies: {}, options: [] }];
+		const raw = [{ id: 'gamma', label: 'Gamma', description: 'gamma', platforms: ['linux'], requires: [], addonImplies: {}, options: [] }];
 		const lines = page('gamma', raw);
 		expect(lines).toContain('This toolchain has no options.');
 		expect(lines.some((l) => l.includes('--opt gamma'))).toBe(false);
@@ -188,6 +190,7 @@ describe('exampleOpt', () => {
 				id: 'go',
 				label: 'Go',
 				description: 'go',
+				platforms: ['linux'],
 				requires: [],
 				addonImplies: {},
 				options: [
@@ -215,6 +218,7 @@ describe('exampleOpt', () => {
 				id: 'd',
 				label: 'D',
 				description: 'd',
+				platforms: ['linux'],
 				requires: [],
 				addonImplies: {},
 				options: [{ key: 'group', kind: 'confirm', label: 'G', default: true }],
@@ -267,5 +271,30 @@ describe('parseCatalog', () => {
 	])('rejects %s', (_name, raw, message) => {
 		expect(() => parseCatalog(raw)).toThrow(CatalogError);
 		expect(() => parseCatalog(raw)).toThrow(message);
+	});
+});
+
+describe('platforms', () => {
+	const page = (id: string) => render().byPath.get(`src/content/docs/toolchains/${id}.md`) ?? '';
+
+	test('every page names its platforms in display order', () => {
+		expect(page('alpha')).toContain('**Platforms:** Linux, macOS and Windows.');
+		expect(page('beta')).toContain('**Platforms:** Linux and macOS.');
+	});
+
+	test('options and choices other platforms lack are marked', () => {
+		expect(page('alpha')).toContain('Add shell init (Linux and macOS only)');
+		expect(page('alpha')).toContain('nightly \\| unsupported) (Linux only)');
+		// A choice offered on every platform of its toolchain carries no marker.
+		expect(page('beta')).not.toContain(' only)');
+	});
+
+	test('rejects unknown or missing platforms', () => {
+		const bad = structuredClone(fixture);
+		(bad[0] as { platforms: string[] }).platforms = ['linux', 'bsd'];
+		expect(() => parseCatalog(bad)).toThrow(CatalogError);
+		const missing = structuredClone(fixture) as Record<string, unknown>[];
+		delete missing[1]!['platforms'];
+		expect(() => parseCatalog(missing)).toThrow('platforms');
 	});
 });

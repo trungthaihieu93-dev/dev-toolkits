@@ -4,28 +4,41 @@
  * the reference index. No I/O here; scripts/gen-toolchains.ts does the I/O.
  */
 
+/** Operating systems dev-toolchain installs on, in display order. */
+export const PLATFORMS = ['linux', 'macos', 'windows'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+const PLATFORM_NAMES: Record<Platform, string> = { linux: 'Linux', macos: 'macOS', windows: 'Windows' };
+
 export interface ToolchainChoice {
 	value: string;
 	label: string;
 	hint?: string;
+	/** Absent: every platform of the toolchain. */
+	platforms?: Platform[];
 }
 
-export type ToolchainOption =
-	| { key: string; kind: 'select'; label: string; default: string; choices: ToolchainChoice[] }
-	| {
-			key: string;
-			kind: 'multi';
-			label: string;
-			default: string[];
-			choices: ToolchainChoice[];
-			min?: number;
-	  }
-	| { key: string; kind: 'confirm'; label: string; default: boolean };
+type OptionPlatforms = { platforms?: Platform[] };
+
+export type ToolchainOption = OptionPlatforms &
+	(
+		| { key: string; kind: 'select'; label: string; default: string; choices: ToolchainChoice[] }
+		| {
+				key: string;
+				kind: 'multi';
+				label: string;
+				default: string[];
+				choices: ToolchainChoice[];
+				min?: number;
+		  }
+		| { key: string; kind: 'confirm'; label: string; default: boolean }
+	);
 
 export interface ToolchainEntry {
 	id: string;
 	label: string;
 	description: string;
+	/** Platforms with an installer. */
+	platforms: Platform[];
 	requires: string[];
 	addonImplies: Record<string, string>;
 	options: ToolchainOption[];
@@ -45,7 +58,7 @@ export class CatalogError extends Error {
 	}
 }
 
-export const PAGES_DIR = 'src/content/docs/ubuntu/toolchains';
+export const PAGES_DIR = 'src/content/docs/toolchains';
 export const DATA_FILE = 'src/data/toolchains.json';
 /**
  * Generated pages are gitignored, so Starlight's default "Edit page" link would
@@ -58,7 +71,7 @@ export const GENERATED_NOTE =
 	'Generated from the dev-toolchain catalog by scripts/gen-toolchains.ts — do not edit.';
 
 const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
-const REFERENCE_URL = '/ubuntu/toolchains/';
+const REFERENCE_URL = '/toolchains/';
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -90,6 +103,24 @@ function strArray(obj: Json, key: string, where: string): string[] {
 	return value as string[];
 }
 
+/** Optional (or, with required, mandatory) list of known platform names. */
+function platformList(obj: Json, where: string, required = false): Platform[] | undefined {
+	const raw = obj['platforms'];
+	if (raw === undefined && !required) return undefined;
+	if (
+		!Array.isArray(raw) ||
+		raw.length === 0 ||
+		!raw.every((p) => typeof p === 'string' && (PLATFORMS as readonly string[]).includes(p))
+	) {
+		throw new CatalogError(`${where}.platforms: expected a non-empty list of ${PLATFORMS.join(', ')}, got ${JSON.stringify(raw)}`);
+	}
+	return PLATFORMS.filter((p) => raw.includes(p));
+}
+
+function withPlatforms<T extends object>(value: T, platforms: Platform[] | undefined): T & OptionPlatforms {
+	return platforms ? { ...value, platforms } : value;
+}
+
 function parseChoices(obj: Json, where: string): ToolchainChoice[] {
 	const raw = obj['choices'];
 	if (!Array.isArray(raw) || raw.length === 0) {
@@ -99,7 +130,10 @@ function parseChoices(obj: Json, where: string): ToolchainChoice[] {
 		const at = `${where}.choices[${i}]`;
 		if (!isObject(c)) throw new CatalogError(`${at}: expected an object`);
 		const hint = str(c, 'hint', at, true);
-		return { value: reqStr(c, 'value', at), label: reqStr(c, 'label', at), ...(hint ? { hint } : {}) };
+		return withPlatforms(
+			{ value: reqStr(c, 'value', at), label: reqStr(c, 'label', at), ...(hint ? { hint } : {}) },
+			platformList(c, at),
+		);
 	});
 }
 
@@ -107,6 +141,7 @@ function parseOption(raw: unknown, where: string): ToolchainOption {
 	if (!isObject(raw)) throw new CatalogError(`${where}: expected an object`);
 	const key = reqStr(raw, 'key', where);
 	const label = reqStr(raw, 'label', where);
+	const platforms = platformList(raw, where);
 	const kind = raw['kind'];
 	if (kind === 'select') {
 		const choices = parseChoices(raw, where);
@@ -114,7 +149,7 @@ function parseOption(raw: unknown, where: string): ToolchainOption {
 		if (!choices.some((c) => c.value === def)) {
 			throw new CatalogError(`${where}.default: ${JSON.stringify(def)} is not one of the choices`);
 		}
-		return { key, kind, label, default: def, choices };
+		return withPlatforms({ key, kind, label, default: def, choices }, platforms);
 	}
 	if (kind === 'multi') {
 		const choices = parseChoices(raw, where);
@@ -127,14 +162,14 @@ function parseOption(raw: unknown, where: string): ToolchainOption {
 		if (min !== undefined && (typeof min !== 'number' || !Number.isInteger(min) || min < 0)) {
 			throw new CatalogError(`${where}.min: expected a non-negative integer, got ${JSON.stringify(min)}`);
 		}
-		return { key, kind, label, default: def, choices, ...(min !== undefined ? { min } : {}) };
+		return withPlatforms({ key, kind, label, default: def, choices, ...(min !== undefined ? { min } : {}) }, platforms);
 	}
 	if (kind === 'confirm') {
 		const def = raw['default'];
 		if (typeof def !== 'boolean') {
 			throw new CatalogError(`${where}.default: expected a boolean, got ${JSON.stringify(def)}`);
 		}
-		return { key, kind, label, default: def };
+		return withPlatforms({ key, kind, label, default: def }, platforms);
 	}
 	throw new CatalogError(`${where}.kind: expected select, multi or confirm, got ${JSON.stringify(kind)}`);
 }
@@ -165,6 +200,7 @@ export function parseCatalog(raw: unknown): ToolchainEntry[] {
 			id,
 			label: reqStr(t, 'label', at),
 			description: reqStr(t, 'description', at),
+			platforms: platformList(t, at, true) as Platform[],
 			requires: strArray(t, 'requires', at),
 			addonImplies: implies as Record<string, string>,
 			options: options.map((o, j) => parseOption(o, `${at}.options[${j}]`)),
@@ -223,10 +259,23 @@ function pageUrl(id: string): string {
 	return `${REFERENCE_URL}${id}/`;
 }
 
-function choiceText(choice: ToolchainChoice, table = false): string {
+/** "Linux, macOS and Windows". */
+export function platformNames(platforms: readonly Platform[]): string {
+	const names = platforms.map((p) => PLATFORM_NAMES[p]);
+	return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '');
+}
+
+/** " (Linux and macOS only)" when `platforms` narrows the toolchain's platforms, else "". */
+function onlyText(platforms: readonly Platform[] | undefined, of: readonly Platform[]): string {
+	const narrowed = platforms?.filter((p) => of.includes(p));
+	if (!narrowed || narrowed.length === of.length) return '';
+	return ` (${platformNames(narrowed)} only)`;
+}
+
+function choiceText(choice: ToolchainChoice, of: readonly Platform[], table = false): string {
 	const label = choice.label === choice.value ? '' : ` ${escapeInline(choice.label)}`;
 	const hint = choice.hint ? ` (${escapeInline(choice.hint)})` : '';
-	return `${code(choice.value, table)}${label}${hint}`;
+	return `${code(choice.value, table)}${label}${hint}${onlyText(choice.platforms, of)}`;
 }
 
 function defaultText(option: ToolchainOption): string {
@@ -241,10 +290,10 @@ function kindText(option: ToolchainOption): string {
 	return option.min ? `multi (comma list, at least ${option.min})` : 'multi (comma list)';
 }
 
-function choicesText(option: ToolchainOption): string {
+function choicesText(option: ToolchainOption, of: readonly Platform[]): string {
 	if (option.kind === 'confirm') return `${code('true')}, ${code('false')}`;
 	if (isAddons(option)) return '[see Add-ons](#add-ons)';
-	return option.choices.map((c) => choiceText(c, true)).join('<br>');
+	return option.choices.map((c) => choiceText(c, of, true)).join('<br>');
 }
 
 function isAddons(option: ToolchainOption): option is Extract<ToolchainOption, { kind: 'multi' }> {
@@ -295,6 +344,8 @@ function renderPage(entry: ToolchainEntry, order: number): string {
 		'',
 		`**Installs:** ${escapeInline(entry.description)}. Toolchain id: ${code(id)}.`,
 		'',
+		`**Platforms:** ${platformNames(entry.platforms)}.`,
+		'',
 		'## Install',
 		'',
 		'Preview the install with the default options. This prints every script it would run and changes nothing:',
@@ -333,14 +384,17 @@ function renderPage(entry: ToolchainEntry, order: number): string {
 			'| --- | --- | --- | --- |',
 		);
 		for (const option of entry.options) {
-			const name = `${code(`${id}.${option.key}`, true)}<br>${escapeInline(option.label)}`;
-			lines.push(`| ${name} | ${kindText(option)} | ${choicesText(option)} | ${defaultText(option)} |`);
+			const name = `${code(`${id}.${option.key}`, true)}<br>${escapeInline(option.label)}${onlyText(option.platforms, entry.platforms)}`;
+			lines.push(`| ${name} | ${kindText(option)} | ${choicesText(option, entry.platforms)} | ${defaultText(option)} |`);
 		}
 		lines.push('');
 	}
 
 	lines.push('## Add-ons', '');
 	const addons = entry.options.find(isAddons);
+	const addonOs = addons?.platforms?.filter((p) => entry.platforms.includes(p));
+	if (addonOs && addonOs.length < entry.platforms.length)
+		lines.push(`Add-ons are available on ${platformNames(addonOs)} only.`, '');
 	if (!addons) {
 		lines.push('This toolchain has no add-ons.', '');
 	} else {
@@ -353,7 +407,7 @@ function renderPage(entry: ToolchainEntry, order: number): string {
 			if (addons.default.includes(choice.value)) notes.push('**Default.**');
 			const target = entry.addonImplies[choice.value];
 			if (target) notes.push(`Also selects the [${code(target)}](${pageUrl(target)}) toolchain.`);
-			lines.push(`- ${[choiceText(choice), ...notes].join(' ')}`);
+			lines.push(`- ${[choiceText(choice, entry.platforms), ...notes].join(' ')}`);
 		}
 		lines.push('');
 	}

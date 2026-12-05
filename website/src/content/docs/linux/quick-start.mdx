@@ -1,22 +1,24 @@
 ---
-title: Quick start
-description: Preview what dev-toolchain would do with --dry-run, then run your first interactive install with npx or bunx.
+title: Linux quick start
+description: Preview what dev-toolchain would do on Linux with --dry-run, then run your first interactive install with npx or bunx.
+sidebar:
+  label: Quick start
 ---
 
 import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
 
 <Steps>
 
-1. **Check the requirements.** You need Debian, Ubuntu or a derivative (any
-   system with apt), a user that can run `sudo`, and Node.js 22.13 or newer
-   for `npx` (or bun for `bunx`).
+1. **Check the requirements.** You need a Linux system with apt (Debian,
+   Ubuntu), dnf (Fedora, RHEL) or pacman (Arch), a user that can run `sudo`,
+   and Node.js 22.13 or newer for `npx` (or bun for `bunx`).
 
    ```sh title="Terminal"
    node --version   # v22.13.0 or newer, or:
    bun --version
    ```
 
-   Neither installed? Follow [Prerequisites](/ubuntu/prerequisites/) to
+   Neither installed? Follow [Prerequisites](/linux/prerequisites/) to
    install Node.js with [nvm](https://github.com/nvm-sh/nvm) or
    [bun](https://bun.sh/docs/installation) first.
 
@@ -68,6 +70,8 @@ import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
      its add-ons (the recommended ones are pre-checked).
    - Check the review table and answer `Proceed?`.
    - Enter your password when `sudo` asks. It asks once for the whole run.
+     On Arch, the first step is a full `pacman -Syu` (Arch does not support
+     partial upgrades); the review warns about it.
 
 4. **Open a new shell.** The summary lists the toolchains that are `ok`, the
    ones that `failed`, and add-on `warnings`. Open a new shell, or log out and
@@ -79,6 +83,6 @@ import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
 <Aside type="tip" title="No prompts">
 	Pass the toolchain ids and `--defaults` to skip the menus, for example
 	`npx dev-toolchain --only go,rust --defaults --dry-run`. Remove
-	`--dry-run` when the output looks right. See [Usage](/ubuntu/usage/) for
+	`--dry-run` when the output looks right. See [Usage](/usage/) for
 	every flag.
 </Aside>

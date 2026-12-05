@@ -1,6 +1,6 @@
 ---
 name: shell-scripting
-description: Rules for writing and reviewing bash/zsh in this workspace. Use when editing any .sh file (including linux/install-toolchains.sh), shell rc or profile files (.bashrc, .zshrc, .profile, .zprofile, /etc/profile.d), the snippet builders in binary/libs/core/src/shell.ts, or the bash scripts that toolchain installers in binary/libs/toolchains/src/toolchains/ pass to Runner.asRoot/asUser.
+description: Rules for writing and reviewing bash/zsh in this workspace. Use when editing any .sh file (including linux/install-toolchains.sh), shell rc or profile files (.bashrc, .zshrc, .profile, .zprofile, /etc/profile.d), the snippet builders in binary/libs/core/src/shell.ts, or the bash scripts that the Linux and macOS installers in binary/libs/toolchains/src/installers/ pass to Runner.asRoot/asUser.
 ---
 
 # Shell scripting
@@ -103,6 +103,6 @@ docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable path/to/script
 
 - Generated snippets: specs drive installers with `RecordingRunner`, assert
   the recorded `asRoot`/`asUser` calls, and pipe each script through
-  `bash -n` (see `binary/libs/toolchains/src/toolchains/go.spec.ts`).
+  `bash -n` (see `binary/libs/toolchains/src/installers/linux/go.spec.ts`; macOS scripts must also stay bash 3.2 and BSD compatible, see `binary/libs/toolchains/src/installers/macos/`).
 - End to end: build, then run the bundle with `--dry-run`. Never run an
   installer for real on a development machine.

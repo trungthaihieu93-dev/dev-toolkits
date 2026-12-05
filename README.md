@@ -1,38 +1,36 @@
 # toolkits
 
-Developer machine setup for Debian/Ubuntu. The main product is
+Developer machine setup for Linux, macOS and Windows. The main product is
 [`dev-toolchain`](./binary/apps/dev-toolchain/README.md), an interactive
-installer for developer toolchains published to npm. The same workspace
+installer for developer toolchains published to npm: apt, dnf or pacman on
+Linux, Homebrew on macOS, winget and PowerShell on Windows. The same workspace
 holds [`td`](./binary/apps/term-dashboard/README.md) (`dev-term-dashboard`),
 a local web dashboard for terminal and shell configuration; it is not
 published yet.
 
 ### Prerequisites
 
-An apt-based distribution (Debian, Ubuntu or a derivative), a user that can
-run `sudo`, and **Node.js 22.13 or newer** (for `npx`) **or bun** (for
-`bunx`). A fresh system has neither runtime, so install one first, as your
-normal user. Do not use apt's `nodejs` package: it is usually older than
-22.13.
+**Node.js 22.13 or newer** (for `npx`) **or bun** (for `bunx`), installed as
+your normal user. On Linux, do not use the distribution's `nodejs` package:
+it is usually older than 22.13.
 
 ```sh
-sudo apt-get update && sudo apt-get install -y curl unzip ca-certificates
-
-# Option A: Node.js with nvm (https://github.com/nvm-sh/nvm#installing-and-updating)
+# Linux and macOS: Node.js with nvm (https://github.com/nvm-sh/nvm#installing-and-updating)
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
 . "$HOME/.nvm/nvm.sh"
 nvm install --lts && nvm alias default 'lts/*'
-node --version                 # v22.13.0 or newer
 
-# Option B: bun (https://bun.sh/docs/installation)
+# Or bun (https://bun.sh/docs/installation)
 curl -fsSL https://bun.sh/install | bash
-export PATH="$HOME/.bun/bin:$PATH"
-bun --version
 ```
 
-Other Node.js install methods: <https://nodejs.org/en/download>. The
-[Prerequisites page](https://linux-toolkits-docs.pages.dev/ubuntu/prerequisites/)
-has the step-by-step version.
+```powershell
+# Windows
+winget install --id OpenJS.NodeJS.LTS --exact
+```
+
+The [documentation site](https://linux-toolkits-docs.pages.dev/overview/) has
+step-by-step prerequisites for each system.
 
 ### Run
 

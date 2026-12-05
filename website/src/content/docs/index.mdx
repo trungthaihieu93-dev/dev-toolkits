@@ -1,27 +1,26 @@
 ---
-title: toolkits
-description: Installers for developer toolchains. Start with dev-toolchain, an interactive installer for Debian and Ubuntu.
+title: dev-toolchain
+description: Installers for developer toolchains. dev-toolchain is an interactive installer for Linux, macOS and Windows.
 template: splash
 editUrl: false
 lastUpdated: false
 hero:
   title: Developer toolchains, one command away
-  tagline: An interactive installer for 13 developer toolchains on Debian and Ubuntu. Run it with <code>npx</code> or <code>bunx</code>, pick what you need, and preview every step with <code>--dry-run</code>.
+  tagline: An interactive installer for 13 developer toolchains on Linux, macOS and Windows. Run it with <code>npx</code> or <code>bunx</code>, pick what you need, and preview every step with <code>--dry-run</code>.
   actions:
     - text: Get started
-      link: /ubuntu/
+      link: /overview/
       icon: right-arrow
     - text: View on GitHub
-      link: https://github.com/trungthaihieu93-dev/linux-toolkits
+      link: https://github.com/trungthaihieu93-dev/dev-toolkits
       icon: external
       variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 <CardGrid>
-	<Card title="Ubuntu toolchains" icon="linux">
-		Install languages, runtimes and developer tools on Debian or Ubuntu with
-		one interactive command. [Read the Ubuntu toolchains guide](/ubuntu/).
-	</Card>
+	<LinkCard title="Linux" description="Debian, Ubuntu, Fedora, RHEL and Arch, with apt, dnf or pacman." href="/linux/quick-start/" />
+	<LinkCard title="macOS" description="Apple Silicon and Intel Macs, with Homebrew." href="/macos/quick-start/" />
+	<LinkCard title="Windows" description="Windows 10 and 11, with winget and PowerShell." href="/windows/quick-start/" />
 </CardGrid>

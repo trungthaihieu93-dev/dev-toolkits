@@ -7,10 +7,11 @@ source of truth; `CLAUDE.md` imports it. User-facing CLI behaviour lives in
 ## Purpose
 
 `dev-toolchain` is an interactive installer for developer toolchains on
-Debian/Ubuntu, published to npm and run with `npx dev-toolchain` or
-`bunx dev-toolchain`. It is a TypeScript port of
-`linux/install-toolchains.sh`: the same toolchain ids and rc/profile markers,
-plus per-toolchain sub-options, add-ons and `--dry-run`.
+Linux (apt, dnf, pacman), macOS (Homebrew) and Windows (winget, PowerShell),
+published to npm and run with `npx dev-toolchain` or `bunx dev-toolchain`. It
+started as a TypeScript port of `linux/install-toolchains.sh` and keeps its
+toolchain ids and Linux rc/profile markers, plus per-toolchain sub-options,
+add-ons, `--dry-run` and one installer per OS.
 
 The workspace also holds `td` (npm package `dev-term-dashboard`, private and
 not released yet): a local web dashboard for Ghostty, Ptyxis/GNOME Terminal
@@ -82,37 +83,62 @@ paths).
 
 ## Architecture
 
-- **Runner** (`libs/core/src/runner.ts`): every side effect is a bash script
-  passed to `asRoot(script, label)` or `asUser(script, label)`.
-  `ProcessRunner` runs them for real: as a normal user, root steps go through
-  `sudo` (one prompt, refreshed in the background); as root, user steps go
-  through `runuser` with `HOME`/`USER`/`LOGNAME` set. `rootScript`/`userScript`
-  add the same wrapping as the bash script (`DEBIAN_FRONTEND`, `USER_ENV`,
-  `set -e`). `DryRunRunner` prints `[root]`/`[user]` blocks; `RecordingRunner`
-  records calls for tests and can fail chosen labels.
+- **Platform** (`libs/core/src/platform.ts`): `detectPlatform` returns the
+  OS (`linux`, `macos`, `windows`), the CPU (`amd64`, `arm64`) and the
+  package manager (apt/dnf/pacman from `/etc/os-release`, `brew`, `winget`).
+- **Runner** (`libs/core/src/runner.ts`, `windows-runner.ts`): every side
+  effect is a script passed to `asRoot(script, label)` or
+  `asUser(script, label)`. `PosixRunner` runs bash: as a normal user, root
+  steps go through `sudo` (one prompt, refreshed in the background); as root,
+  user steps go through `runuser` (Linux) or `sudo -u` (macOS) with
+  `HOME`/`USER`/`LOGNAME` set, and macOS user scripts load Homebrew's
+  shellenv. `WindowsRunner` runs PowerShell 5.1 with `-EncodedCommand` inside
+  the prelude from `libs/core/src/powershell.ts` (stop on errors,
+  `Invoke-Native` for native exit codes, `Update-SessionPath`); root steps run
+  only when the CLI is elevated. `DryRunRunner` prints `[root]`/`[user]`
+  blocks; `RecordingRunner` records calls for tests and can fail chosen labels.
 - **Context** (`libs/core/src/context.ts`): `resolveContext` decides
-  `isRoot`, target user and home (`--user`, `SUDO_USER`, `getent passwd`).
-- **Snippet builders** (`libs/core/src/shell.ts`): `shQuote`, `aptInstall`,
-  `addRcBlock`, `writeProfile` and the `devtools-profile-hook` marker. They are
-  pure and return bash text. Markers are byte-identical to
+  `isRoot` (root, or an elevated token on Windows), target user and home
+  (`--user`, `SUDO_USER`, `getent passwd` on Linux, `dscacheutil` on macOS,
+  the current account on Windows, which refuses an elevated terminal of
+  another signed-in user).
+- **Snippet builders** (`libs/core/src/`): `shell.ts` (`shQuote`,
+  `aptInstall`, `addRcBlock`, `writeProfile`, the `devtools-profile-hook`
+  marker), `packages.ts` (`pkgInstall` for apt, dnf, pacman, brew, winget),
+  `env.ts` (macOS login-profile blocks; Windows `addUserPath`, which keeps
+  `%VAR%` entries unexpanded, and `setUserEnv`), `powershell.ts`
+  (`psQuote`, the prelude, `powershellSyntaxErrors` for tests). They are pure
+  and return script text. Linux markers are byte-identical to
   `install-toolchains.sh` so machines it configured are recognised.
-- **Catalog** (`libs/toolchains/src/catalog.ts`): the ordered `Toolchain` list
-  (install order = bash script order). The `Toolchain`, `Option` and
-  `InstallContext` contracts are in `libs/toolchains/src/types.ts`.
+- **Catalog** (`libs/toolchains/src/catalog.ts`): the ordered toolchain list
+  (install order = bash script order). Each toolchain is OS-independent
+  metadata in `toolchains/<id>.ts` (`ToolchainSpec`: options, requires,
+  addonImplies) plus one `Installer` per OS in `installers/{linux,macos,windows}/<id>.ts`
+  (`install`, `isPresent`, `needsAdmin`), registered in each folder's
+  `index.ts` and combined by `defineToolchain`. A toolchain's `platforms`
+  are the OSes with an installer; options and choices can narrow them with
+  their own `platforms`. `platformCatalog(os)` is the view the CLI works on.
+  Contracts: `libs/toolchains/src/types.ts`.
 - **Options and selection**: `libs/toolchains/src/options.ts` parses
-  `--opt id.key=value` and reads choices (`choiceString`, `choiceList`,
-  `choiceBool`); `libs/toolchains/src/selection.ts` (`resolveSelection`) adds
-  `requires` and `addonImplies` dependencies.
+  `--opt id.key=value`, reads choices (`choiceString`, `choiceList`,
+  `choiceBool`) and resolves per-OS options (`optionsFor`, `defaultsFor`);
+  `libs/toolchains/src/selection.ts` (`resolveSelection`) adds `requires`
+  and `addonImplies` dependencies.
 - **InstallContext** (`libs/toolchains/src/install-context.ts`): runner,
-  logger, fs probes, injectable `fetch`, and `warn()`, which collects warnings
-  for the end-of-run summary.
-- **Shared helpers** (`libs/toolchains/src/toolchains/shared.ts`): `tryAddon`
-  turns an add-on failure into a warning instead of failing the toolchain;
-  `requireApt` fails early without apt-get. GitHub release downloads with
-  sha256 verification: `libs/toolchains/src/github-release.ts`.
-- **CLI flow** (`apps/dev-toolchain/src/cli/`): `program.ts` (commander),
-  `options.ts` (flags to run config), `prompts.ts`, `install.ts` and
-  `execute.ts` (review, base packages, per-toolchain isolation, summary).
+  platform, logger, fs probes, injectable `fetch`, and `warn()`, which
+  collects warnings for the end-of-run summary.
+- **Shared helpers**: `libs/toolchains/src/installers/shared.ts` (`tryAddon`
+  turns an add-on failure into a warning; `requirePackageManager` fails early),
+  `installers/linux/packages.ts` (per-manager package lists, `prepareLinux`),
+  `installers/macos/brew.ts` (Command Line Tools check, Homebrew bootstrap),
+  `installers/windows/ps.ts` (hash-verified zip installs, Temurin) and
+  `installers/windows/system.ts`. GitHub release downloads with sha256
+  verification on every OS: `libs/toolchains/src/github-release.ts`.
+- **CLI flow** (`apps/dev-toolchain/src/cli/`): `program.ts` (commander;
+  detects the platform once), `options.ts` (flags to run config, validated
+  against the platform), `prompts.ts`, `install.ts` (review, Windows
+  elevation check) and `execute.ts` (system preparation per OS, per-toolchain
+  isolation, summary). `main.ts` picks the runner per OS.
 
 td (paths under `apps/term-dashboard/src/`):
 
@@ -145,25 +171,43 @@ td (paths under `apps/term-dashboard/src/`):
 
 ## Adding a toolchain
 
-1. Create `libs/toolchains/src/toolchains/<id>.ts` exporting a `Toolchain`;
-   use an existing installer such as `go.ts` as the pattern.
-2. Register it in `libs/toolchains/src/catalog.ts` at its install position.
-3. Add `<id>.spec.ts` next to it: drive `install` with a `RecordingRunner`
-   and `createInstallContext`, assert the recorded calls, and check that every
-   script parses with `bash -n` (see `go.spec.ts`).
-4. Keep add-ons to at most 3 choices in a `multi` option with key `addons`
-   (`libs/toolchains/src/catalog.spec.ts` enforces it), and wrap each add-on in
+1. Create `libs/toolchains/src/toolchains/<id>.ts` exporting a
+   `ToolchainSpec` (id, label, OS-neutral description, options). Mark options
+   or choices that some OSes lack with `platforms`.
+2. Add one installer per supported OS in
+   `libs/toolchains/src/installers/{linux,macos,windows}/<id>.ts` and register
+   it in that folder's `index.ts`; use `go.ts` in each folder as the pattern.
+   Skip an OS that has no sensible equivalent (as `jenv` does on Windows).
+   On Windows, declare `needsAdmin` when a choice uses a root step.
+3. Register the metadata in `libs/toolchains/src/catalog.ts` at its install
+   position.
+4. Add specs next to each installer: drive `install` with a `RecordingRunner`
+   and `createInstallContext` (platform fixtures in
+   `libs/toolchains/src/testing/platforms.ts`), assert the recorded calls, and
+   check every script: `bash -n` for Linux and macOS (macOS scripts must also
+   stay bash 3.2 and BSD compatible), `powershellSyntaxErrors` for Windows.
+   The per-OS sweeps (`installers/linux/distros.spec.ts`,
+   `installers/macos/macos.spec.ts`, `installers/windows/windows.spec.ts`)
+   snapshot every installer with all add-ons.
+5. Keep add-ons to at most 3 choices in a `multi` option with key `addons`
+   (`libs/toolchains/src/catalog.spec.ts` enforces it, along with the
+   per-platform option and `needsAdmin` checks), and wrap each add-on in
    `tryAddon`.
-5. Add the toolchain row to the table in `apps/dev-toolchain/README.md`.
-6. Run `bun run lint && bun run test && bun run build` and the dry-run invocation above.
+6. Add the toolchain row to the table in `apps/dev-toolchain/README.md`.
+7. Run `bun run lint && bun run test && bun run build` and the dry-run
+   invocation above on your OS.
 
 ## Invariants
 
 - All side effects go through `Runner`. Installers never spawn processes or
   write files directly; read-only probes go through `InstallContext`.
-- Every interpolated value in a script goes through `shQuote`.
+- Every interpolated value in a script goes through `shQuote` (bash) or
+  `psQuote` (PowerShell).
 - Markers (`# >>> name >>>`, `/etc/profile.d/devtools-<name>.sh`,
-  `# devtools-profile-hook`) stay byte-identical to `install-toolchains.sh`.
+  `# devtools-profile-hook`) stay byte-identical to `install-toolchains.sh`,
+  and the apt output of the Linux installers only changes intentionally.
+- Windows installers prefer per-user installs; a root step there means
+  `needsAdmin`, and the CLI refuses it outside an elevated terminal.
 - At most 3 add-ons per toolchain.
 - Zero runtime dependencies in the published manifest
   (`apps/dev-toolchain/package.json`). Third-party packages are
@@ -206,12 +250,22 @@ Releasing is a version bump: change `version` in
 `apps/dev-toolchain/package.json` in a pull request and merge it. Merging is
 the outward-facing step, so bump only with the maintainer's go-ahead.
 
-On every push to `main` (and on a manual run of CI from `main`), the `release`
-job in `.github/workflows/ci.yml` runs after `checks`, `node-compat` and
-`smoke` pass. If that version is not on npm yet, it publishes the tarball those
-jobs tested (`npm publish --provenance`), waits until npm serves it, and pushes
-the `dev-toolchain@X.Y.Z` tag. A version that is already on npm is skipped,
-so re-running is safe.
+On every push to `master` (and on a manual run of CI from `master`), the
+`release` job in `.github/workflows/ci.yml` runs after `checks`,
+`os-matrix`, `node-compat`, `smoke` and `smoke-desktop` pass. If that
+version is not on npm yet, it publishes the tarball those jobs tested
+(`npm publish --provenance`), waits until npm serves it, and pushes the
+`dev-toolchain@X.Y.Z` tag. A version that is already on npm is skipped, so
+re-running is safe.
+
+`dev-toolchain` is a new npm name (it replaces `linux-toolchain`), so every
+version counts as "not on npm". Until its first release the package is
+`"private": true` and the release job skips it. The first publish is a
+maintainer action: remove `private` (and bump the version) in a pull request,
+merge it, let the job publish with `NPM_TOKEN`, then configure the npm
+trusted publisher and run `npm deprecate linux-toolchain "renamed to
+dev-toolchain"`. `probe-packages.yml` (manual) checks every Homebrew and
+winget id the installers use; run it before a release.
 
 td (`dev-term-dashboard`) is `"private": true` and is not part of the
 release job; CI only builds, tests and packs it. Enabling its release is a
@@ -236,12 +290,13 @@ bun test && bun run check && bun run build
 ```
 
 - **Generated reference.** `scripts/gen-toolchains.ts` runs the CLI from
-  source (`list --json`) and writes `src/content/docs/ubuntu/toolchains/<id>.md`
+  source (`list --json`) and writes `src/content/docs/toolchains/<id>.md`
   and `src/data/toolchains.json`; rendering lives in the pure
   `scripts/render-toolchains.ts` (tested by `bun test`). Both outputs are
   gitignored and regenerated by `predev`/`prebuild`/`precheck`. Never edit
   them: change the catalog in `binary/libs/toolchains` instead. Guides under
-  `src/content/docs/ubuntu/*.mdx` are hand-written and must match
+  `src/content/docs/*.mdx` and `src/content/docs/{linux,macos,windows}/*.mdx`
+  are hand-written and must match
   `--help` and `list --json`; install examples carry `--dry-run`.
 - **Theme.** Colour and font tokens live only in `src/styles/theme.css`
   (with its contrast table); components use tokens, never raw hex. Text
@@ -255,12 +310,13 @@ bun test && bun run check && bun run build
   `^6` while `@astrojs/check` does not support 7.
 - **Links.** `starlight-links-validator` fails the build on broken internal
   links.
-- **Deploy.** `.github/workflows/docs.yml` builds on pull requests and `main`
+- **Deploy.** `.github/workflows/docs.yml` builds on pull requests and `master`
   (paths `website/**`, the CLI app, `binary/libs/**`, `binary/bun.lock`,
   `binary/package.json`, `binary/tsconfig.base.json`), checks out the full
   history for "Last updated" dates,
   deploys a preview per pull request with one updated comment, and deploys
-  production from `main` to the Cloudflare Pages project `linux-toolkits-docs`
+  production from `master` to the Cloudflare Pages project `linux-toolkits-docs`
+  (whose production branch is still named `main`; the workflow maps it)
   with the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. Fork
   pull requests build without deploying.
 

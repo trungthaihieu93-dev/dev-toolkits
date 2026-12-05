@@ -1,0 +1,152 @@
+---
+title: How it works
+description: How dev-toolchain runs root and user steps on Linux, macOS and Windows, configures your shell and PATH idempotently, handles add-on failures and verifies downloads.
+---
+
+import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
+
+## Root steps and user steps
+
+Every change the CLI makes is a script run as one of two kinds of step: bash
+on Linux and macOS, Windows PowerShell 5.1 (`powershell.exe`) on Windows.
+
+- **Root steps** install system packages and write to system locations: the
+  distribution's packages, `/usr/local`, `/opt` and `/etc/profile.d` on
+  Linux, `/Library/Java/JavaVirtualMachines` on macOS, machine-wide winget
+  packages on Windows.
+- **User steps** install tools for the target user (nvm, bun, rustup, uv,
+  Claude Code, Homebrew packages, per-user winget packages and archives) and
+  edit that user's shell profiles or user environment.
+
+`--dry-run` prints these steps instead of running them, as `[root] <label>`
+and `[user] <label>` blocks, each followed by its script. On Windows the
+output starts with a `# shell: powershell` line.
+
+<Tabs syncKey="os">
+<TabItem label="Linux">
+
+**As your normal user (recommended).** Root steps go through `sudo`: it
+prompts once, before the first root step, and the CLI keeps the sudo
+timestamp fresh for the rest of the run. The CLI never reads or stores your
+password.
+
+**As root (`sudo npx dev-toolchain`).** Root steps run directly. User steps
+run through `runuser` as the target user, with `HOME`, `USER` and `LOGNAME`
+set, so tools land in their home directory and not in `/root`. The target user
+is the one who ran `sudo` (`SUDO_USER`), or the one named with
+`--user <name>`.
+
+</TabItem>
+<TabItem label="macOS">
+
+The same as Linux, with `sudo -u` instead of `runuser` for user steps when
+the CLI runs as root. Homebrew always runs in user steps (it refuses root),
+and every user step loads Homebrew's environment first, so a Homebrew
+installed earlier in the run is found.
+
+</TabItem>
+<TabItem label="Windows">
+
+There is no `sudo`. User steps run in `powershell.exe` as you. Root steps
+run only when the CLI itself runs in an elevated terminal; a run that needs
+one from a normal terminal stops after the review, before any step runs. An
+elevated terminal of a different account than the signed-in user is refused,
+because tools would land in that account's profile. Scripts travel to
+PowerShell base64-encoded (`-EncodedCommand`) and stop at the first error,
+including a native command's non-zero exit code.
+
+</TabItem>
+</Tabs>
+
+## Shell and PATH changes
+
+<Tabs syncKey="os">
+<TabItem label="Linux">
+
+- **Your rc files.** A block appended to `~/.bashrc` and `~/.zshrc` (when they
+  exist), between marker lines:
+
+  ```sh title="~/.bashrc"
+  # >>> pyenv >>>
+  ...
+  # <<< pyenv <<<
+  ```
+
+  Before appending, the step checks for the `# >>> name >>>` start marker and
+  skips a file that already has it.
+
+- **System profile scripts.** System-wide PATH entries go to
+  `/etc/profile.d/devtools-<name>.sh` (for example
+  `/etc/profile.d/devtools-gradle.sh`), rewritten on every run. The first one
+  also adds a hook, marked `# devtools-profile-hook`, to the system rc files
+  (`/etc/bash.bashrc` and `/etc/zsh/zshrc`, or `/etc/bashrc` and `/etc/zshrc`
+  on Fedora) so interactive shells load these files.
+
+The markers are byte-identical to the ones the repository's
+`install-toolchains.sh` writes, so re-running the CLI, or running it on a
+machine that script set up, does not duplicate shell configuration.
+
+</TabItem>
+<TabItem label="macOS">
+
+- **Login profiles.** PATH and environment lines (Homebrew, the default
+  `JAVA_HOME`, ...) go into a `# >>> devtools-<name> >>>` block in
+  `~/.zprofile` (created if needed) and in `~/.bash_profile`, or `~/.profile`
+  when you have no `~/.bash_profile`. The CLI never creates
+  `~/.bash_profile`, which would stop bash from reading `~/.profile`.
+- **rc files.** Shell init such as nvm's or pyenv's goes into `~/.zshrc` and
+  `~/.bashrc` between the same `# >>> name >>>` markers as on Linux; on macOS
+  missing rc files are created.
+
+</TabItem>
+<TabItem label="Windows">
+
+- **User PATH.** Folders are added to your user PATH in the registry, once.
+  The value is read and written unexpanded, so existing entries such as
+  `%USERPROFILE%\bin` keep their variables.
+- **User variables.** `JAVA_HOME`, `ANDROID_HOME` and `VCPKG_ROOT` are set as
+  user environment variables.
+- **This run.** Each step reloads PATH from the registry first, so tools
+  installed by an earlier step are found without a new terminal.
+
+</TabItem>
+</Tabs>
+
+<Aside>
+	PATH changes apply to new shells. Open a new terminal after an install. On
+	Linux, logging out and back in is also what makes membership of the docker
+	group take effect.
+</Aside>
+
+## Failures and warnings
+
+- **Preparing the system.** Before any toolchain, the CLI prepares the
+  system: on Linux it refreshes the package index (`apt-get update`; on Arch a
+  full `pacman -Syu`) and installs a few base packages (`curl`,
+  `ca-certificates`, `git`, `unzip`, `xz`, `zip`); on macOS it checks the Xcode
+  Command Line Tools and installs Homebrew when it is missing; on Windows it
+  checks winget and installs Git. If this fails, the run stops with exit
+  code 1.
+- **Toolchains are isolated.** If one toolchain fails, it is listed as
+  `failed` in the summary and the next one still runs. The exit code is then 1.
+- **Add-ons are optional.** A failing add-on (say `delve` for Go) becomes a
+  warning in the summary; the toolchain itself still counts as `ok`.
+- **Packages one by one.** If a bulk package install fails, each package is
+  retried on its own, so one missing package becomes a "skipped" warning
+  instead of sinking the rest. winget's "already installed" counts as success.
+
+## Downloads
+
+Most tools come from the system's package manager or from their official
+installers. Tools that ship as GitHub release binaries (for example
+`golangci-lint` for Go, or `lazydocker` for Docker) are downloaded over HTTPS
+from the project's latest release and verified against the project's
+published sha256 checksums before they are installed (`sha256sum` on Linux,
+`shasum` on macOS, `Get-FileHash` on Windows). If the GitHub API cannot be
+reached to find the latest release, a known fallback version is used and a
+warning is shown.
+
+On Windows, toolchains whose winget packages install machine-wide only (Go,
+Temurin JDKs) are installed per user from the vendor's archive instead: the
+go.dev and Adoptium APIs publish each archive's sha256, Maven Central
+publishes Maven's sha512, and every archive is checked before it is unpacked.
