@@ -14,8 +14,9 @@ toolchain ids and Linux rc/profile markers, plus per-toolchain sub-options,
 add-ons, `--dry-run` and one installer per OS.
 
 The workspace also holds `td` (npm package `dev-term-dashboard`, private and
-not released yet): a local web dashboard for Ghostty, Ptyxis/GNOME Terminal
-and bash/zsh configuration. Its user-facing behaviour, safety model and
+not released yet): a local web dashboard for terminal and shell configuration
+on Linux (Ghostty, Ptyxis/GNOME Terminal, bash/zsh), macOS (Ghostty, bash/zsh)
+and Windows (Windows Terminal, PowerShell profiles). Its user-facing behaviour, safety model and
 sandboxed testing setup are in `binary/apps/term-dashboard/README.md`.
 
 ## Repository layout
@@ -147,25 +148,41 @@ td (paths under `apps/term-dashboard/src/`):
   to the `ActivityBus`, which keeps a byte-capped history; `GET /api/activity`
   streams it as SSE. `RecordingCommandRunner` answers from a responder in
   tests.
+- **Platform** (`system/platform.ts`, `system/environment.ts`,
+  `system/identity.ts`): the OS, the per-OS folders (XDG on Linux and
+  macOS, `%APPDATA%`/`%LOCALAPPDATA%` and Documents on Windows) and td's
+  own identity (uid, or the Windows SID).
 - **FileStore** (`files/file-store.ts`): resolves allowlisted file ids
-  against `HOME`/`XDG_CONFIG_HOME` and writes through one pipeline under a
+  against the platform's folders and writes through one pipeline under a
   per-file in-process lock (`system/keyed-mutex.ts`): mtime check (409),
   refusal of non-UTF-8 files (422), temp file with the target's mode, syntax
-  check through CommandRunner (422 on failure; `sh -n` for `.profile`),
-  timestamped 0600 backup, atomic rename. `writeMany` does this for several
+  check through CommandRunner (422 on failure; `sh -n` for `.profile`, the
+  PowerShell parser for profiles),
+  timestamped 0600 backup, atomic rename (retried on Windows, where an open
+  file blocks it: `system/atomic-rename.ts`). `writeMany` does this for several
   files as one save and puts earlier files back if a later one fails.
-- **Services** (`server/services.ts`): Ghostty (`ghostty/`), gsettings
-  (`gsettings/`, never the `dconf` CLI), shells (`shell/`, managed blocks from
+- **Services** (`server/services.ts`, registered per platform): Ghostty
+  (`ghostty/`, Linux and macOS), gsettings (`gsettings/`, Linux only, never
+  the `dconf` CLI), Windows Terminal (`windows-terminal/`, a JSONC codec in
+  `libs/term-config/src/windows-terminal/` that keeps comments), shells
+  (`shell/`: bash/zsh, and PowerShell profiles on Windows; managed blocks from
   `libs/term-config`), settings and backups, wired into Hono routes in
   `server/routes/`. `server/guard.ts` enforces the Host/Origin allowlist and
   the session tokens; `server/session.ts` swaps each launch code for a new
-  token; `server/listen.ts` admits a connection only when `/proc/net/tcp`
-  shows its client end is owned by td's uid (`server/peer-uid.ts`). gsettings
+  token; `server/listen.ts` admits a connection only when the socket row
+  whose local end is the client and whose remote end is td is owned by td's
+  user (`server/peer-owner/`: `/proc/net/tcp` on Linux, `lsof` on macOS,
+  `Get-NetTCPConnection` and the owner SID on Windows, about 2 s per new
+  connection there). gsettings
   changes are serialised per terminal kind.
-- **PTY** (`pty/`): `setpriv --pdeathsig HUP -- script -qfec ... /dev/null`
-  over `/ws/pty`, resized with `stty -F` (rate-limited); output reading pauses
-  while the WebSocket is backed up (`pty/output-flow.ts`); closing the tab or
-  any td exit signal kills the shell's whole session.
+- **PTY** (`pty/`) over `/ws/pty`: on Linux `setpriv --pdeathsig HUP --
+  script -qfec ... /dev/null`, resized with `stty -F` (rate-limited); on
+  macOS BSD `script`, resized with `stty -f`, process tree from `ps`; on
+  Windows a pipe-backed `powershell.exe` (`pty/pipe-session.ts`: no resize,
+  no raw mode, Ctrl+C kills the running command's tree). Output reading
+  pauses while the WebSocket is backed up (`pty/output-flow.ts`); closing
+  the tab or any td exit signal kills the shell's whole session, and
+  `pty/orphan-sweep.ts` cleans up shells left by a crash at the next start.
 - **Web** (`apps/term-dashboard-web/src/`): pages under `features/`, API
   types from `@dev-toolchain/term-config`.
 
@@ -229,17 +246,20 @@ td:
 - Clients name files by id, never by path; every route identifier is
   validated.
 - The server binds 127.0.0.1 only, needs a session token (never in a URL or
-  argv), checks Host and Origin, and refuses to run as root. Connections from
-  other local users are refused by peer uid (`/proc/net/tcp`), before any
-  request is read, and the check fails closed. The launch code is single-use,
+  argv), checks Host and Origin, and refuses to run as root (or elevated on
+  Windows). Connections from other local users are refused by the owner of
+  the client socket (uid, or SID on Windows) before any request is read; the
+  check matches the full connection and fails closed. The launch code is single-use,
   valid 60 s, and only useful to the same user.
 - 409 means only "file changed on disk"; other refusals of a valid request
   use 422 (see the status list in `libs/term-config/src/api.ts`).
 - Managed-block markers (`# >>> term-dashboard >>>`,
   `# >>> term-dashboard-omz >>>` and their `<<<` ends) never change.
 - Tests run td against a temporary `HOME` and XDG folders with
-  `GSETTINGS_BACKEND=keyfile` (`src/testing/sandbox.ts`) and never touch the
-  real dotfiles or dconf database. Never run td against your real `HOME` from a
+  `GSETTINGS_BACKEND=keyfile` (`src/testing/sandbox.ts`; on Windows also
+  `USERPROFILE`, `APPDATA`, `LOCALAPPDATA` and `TD_DOCUMENTS_DIR` for the
+  PowerShell profiles) and never touch the real dotfiles, profiles or dconf
+  database. Never run td against your real `HOME` from a
   test or script.
 - Zero runtime dependencies in `apps/term-dashboard/package.json`, as for
   `dev-toolchain`.

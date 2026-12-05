@@ -1,7 +1,7 @@
 ---
 phase: 8
 title: "td cross-platform"
-status: pending
+status: completed
 priority: P2
 effort: "22h"
 dependencies: [2]
@@ -61,3 +61,10 @@ These amendments come from `reports/red-team-review.md`. Where they conflict wit
 - **Process tree.** `pty/process-tree.ts` reads `/proc`. On macOS use `ps -axo pid,ppid,pgid,tty` through CommandRunner (to find the shell's tty for `stty -f` and to kill the session's process group). On Windows use `taskkill /T /F /PID <pid>` for the tree. Without `setpriv --pdeathsig` on macOS and Windows, cleanup on td death relies on td's exit handlers. A startup sweep kills orphans recorded in the instance file.
 - **Pipe session limits.** Ctrl+C becomes "stop the running command" (kill the child's process tree, then restart the prompt). Convert CRLF output for xterm. No raw mode: the UI notice lists these limits.
 - **PowerShell profile paths.** `Documents` can be redirected to OneDrive, so do not derive the path from `USERPROFILE`. td resolves the profile paths through an injectable resolver, called `[Environment]::GetFolderPath('MyDocuments')` in production. The sandbox injects temporary paths, and a test asserts that no resolved path is outside the sandbox. Windows PowerShell 5.1 (`WindowsPowerShell\profile.ps1`) and PowerShell 7 (`PowerShell\profile.ps1`) are two separate file ids.
+
+## Implementation notes
+- Done by a delegated agent in an isolated worktree, merged in `9d6d6f7`. The details are in `reports/td-cross-platform-report.md`.
+- Verified: lint, test, build and e2e on Windows and Linux (WSL), plus a sandboxed manual smoke test on Windows (inventory, the PowerShell profile page, same-user admission, 401 without a token).
+- Not verified: macOS (fixtures only), PowerShell 7, and a real Windows Terminal settings file (fixture only).
+- Known limit: the Windows peer-owner check costs about 2 s per new connection, because it runs PowerShell each time; a long-lived helper process would remove that cost.
+- Added `TD_DOCUMENTS_DIR` (absolute paths only) so sandboxed tests and smoke runs never resolve the real Documents folder.

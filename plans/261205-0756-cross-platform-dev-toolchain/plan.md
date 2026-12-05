@@ -43,7 +43,7 @@ All 13 toolchain ids keep working on Linux. On macOS all 13 are supported (Docke
 | 5 | [macOS Homebrew installers](./phase-05-macos-homebrew-installers.md) | Completed |
 | 6 | [Windows winget installers](./phase-06-windows-winget-installers.md) | Completed |
 | 7 | [CLI integration](./phase-07-cli-integration.md) | Completed |
-| 8 | [td cross-platform](./phase-08-td-cross-platform.md) | Pending |
+| 8 | [td cross-platform](./phase-08-td-cross-platform.md) | Completed |
 | 9 | [CI matrix and release](./phase-09-ci-matrix-and-release.md) | In progress |
 | 10 | [Docs site and guides](./phase-10-docs-site-and-guides.md) | Completed |
 
