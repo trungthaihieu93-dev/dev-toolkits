@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Platform core and runners"
-status: pending
+status: completed
 priority: P1
 effort: "12h"
 dependencies: [1]
@@ -61,3 +61,8 @@ These amendments come from `reports/red-team-review.md`. Where they conflict wit
 - **Script transport.** Pass scripts with `-EncodedCommand` (base64 of UTF-16LE), not `-Command`, so quoting and newlines survive the command line. The dry-run still prints the plain text.
 - **Dry-run header.** Print `# shell: powershell` only for Windows runs. Linux dry-run output stays byte-identical, with no header.
 - **psQuote.** Also double the typographic single quotes U+2018–U+201B, which PowerShell treats as quote characters, and test with a name like `D’Angelo`.
+
+## Implementation notes
+- The PowerShell prelude omits `Set-StrictMode`: remote installer scripts run through `iex` (bun, uv, pyenv-win) are not written for strict mode. The prelude adds `Update-SessionPath` (reload PATH from the registry, keep session entries) and `Set-Location $HOME`, the counterpart of `cd "$HOME"` in `userScript`.
+- `powershellSyntaxErrors(script, host)` takes `null` for "no host"; it lives in `libs/core/src/powershell.ts` and is exported for the installer specs.
+- Verified live on Windows 11 (PowerShell 5.1): `resolveContext()` probes elevation in about 0.9 s, a user step runs, and a root step is refused with the elevation message.

@@ -37,7 +37,7 @@ All 13 toolchain ids keep working on Linux. On macOS all 13 are supported (Docke
 | Phase | Name | Status |
 |---|---|---|
 | 1 | [Restructure and rename](./phase-01-restructure-and-rename.md) | Completed |
-| 2 | [Platform core and runners](./phase-02-platform-core-and-runners.md) | Pending |
+| 2 | [Platform core and runners](./phase-02-platform-core-and-runners.md) | Completed |
 | 3 | [Package managers and toolchain contract](./phase-03-package-managers-and-toolchain-contract.md) | Pending |
 | 4 | [Linux distros: dnf and pacman](./phase-04-linux-distros-dnf-pacman.md) | Pending |
 | 5 | [macOS Homebrew installers](./phase-05-macos-homebrew-installers.md) | Pending |
