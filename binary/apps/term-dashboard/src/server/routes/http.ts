@@ -2,11 +2,15 @@ import type { Context } from 'hono';
 import {
   isBackupTimestamp,
   isFileId,
+  isPowerShellFileId,
   isShellName,
   isTerminalKind,
+  isWindowsTerminalFileId,
   type FileId,
+  type PowerShellFileId,
   type ShellName,
   type TerminalKind,
+  type WindowsTerminalFileId,
 } from '@dev-toolchain/term-config';
 import { badRequest } from '../../errors';
 
@@ -84,6 +88,20 @@ export function shellParam(c: Context): ShellName {
 export function fileIdOf(value: unknown): FileId {
   if (!isFileId(value)) throw badRequest('unknown file id');
   return value;
+}
+
+export function powershellFileIdOf(value: unknown): PowerShellFileId {
+  if (!isPowerShellFileId(value))
+    throw badRequest('unknown PowerShell profile');
+  return value;
+}
+
+export function windowsTerminalParam(c: Context): WindowsTerminalFileId {
+  const id = c.req.param('fileId');
+  if (!isWindowsTerminalFileId(id)) {
+    throw badRequest('unknown Windows Terminal settings file');
+  }
+  return id;
 }
 
 export function tsParam(c: Context): string {

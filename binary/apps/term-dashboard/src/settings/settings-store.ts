@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import type { Settings, SettingsUpdate } from '@dev-toolchain/term-config';
 import { DEFAULT_PORT } from '../cli/program';
 import { badRequest } from '../errors';
+import { renameReplacing } from '../system/atomic-rename';
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   theme: 'dark',
@@ -67,7 +68,7 @@ export function normalizeSettings(raw: unknown): Settings {
   return settings;
 }
 
-/** `$XDG_CONFIG_HOME/term-dashboard/settings.json`, written atomically. */
+/** `$XDG_CONFIG_HOME/term-dashboard/settings.json` (Windows: `%APPDATA%/term-dashboard/settings.json`), written atomically. */
 export class SettingsStore {
   readonly path: string;
 
@@ -101,7 +102,7 @@ export class SettingsStore {
         mode: 0o600,
         flag: 'wx',
       });
-      await rename(tmp, this.path);
+      await renameReplacing(tmp, this.path);
     } catch (error) {
       await unlink(tmp).catch(() => undefined);
       throw error;

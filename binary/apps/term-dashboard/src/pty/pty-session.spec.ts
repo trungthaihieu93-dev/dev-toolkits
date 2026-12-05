@@ -29,6 +29,48 @@ describe('ptyArgv', () => {
     ]);
     expect(SCRIPT_COMMAND).toBe('exec "$TD_SHELL" -il');
   });
+
+  it('uses BSD script on macOS, with the shell still from the environment', () => {
+    expect(ptyArgv('macos')).toEqual([
+      'script',
+      '-q',
+      '/dev/null',
+      '/bin/sh',
+      '-c',
+      SCRIPT_COMMAND,
+    ]);
+  });
+});
+
+// The macOS pty itself (BSD script, ps, stty -f) runs where it exists.
+describe.runIf(process.platform === 'darwin')('PtySession on macOS', () => {
+  it('starts a shell on a tty, resizes it and ends its processes on close', async () => {
+    const sbx = await createSandbox('td-pty-mac-');
+    const runner = new ProcessCommandRunner(createActivityBus(), sbx.env);
+    let out = '';
+    const s = new PtySession({
+      shell: '/bin/sh',
+      cwd: sbx.home,
+      env: sbx.env,
+      cols: 80,
+      rows: 24,
+      runner,
+      platform: 'macos',
+      onData: (d) => (out += d.toString()),
+      onExit: () => undefined,
+    });
+    try {
+      const shell = await s.ready;
+      await s.resize(101, 33);
+      s.write('stty size\n');
+      await until(() => out.includes('33 101'), 5000, 'stty size');
+      await s.close();
+      expect(() => process.kill(shell, 0)).toThrow();
+    } finally {
+      await s.close();
+      await sbx.cleanup();
+    }
+  }, 30_000);
 });
 
 describe('parseProcStat', () => {

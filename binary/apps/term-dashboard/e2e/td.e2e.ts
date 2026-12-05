@@ -1,22 +1,29 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { request, type ClientRequest } from 'node:http';
 import { connect } from 'node:net';
 import { networkInterfaces } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type {
   ActivityEvent,
   GhosttyConfigView,
   GhosttySaveResult,
   GSettingsSchemaView,
+  PowerShellBlockModel,
+  PowerShellFileView,
   SaveResult,
   ShellBlockModel,
   ShellFileView,
   ShellName,
   TerminalInventory,
 } from '@dev-toolchain/term-config';
-import { readPeerUid } from '../src/server/peer-uid';
+import { createActivityBus } from '../src/exec/activity-bus';
+import { ProcessCommandRunner } from '../src/exec/command-runner';
+import { instanceFilePath } from '../src/server/instance';
+import { peerOwnerProbe } from '../src/server/peer-owner';
+import { processIdentity } from '../src/system/identity';
+import { currentPlatform } from '../src/system/platform';
 import {
   exchangeCode,
   openPty,
@@ -25,6 +32,7 @@ import {
 import {
   createSandbox,
   haveBinaries,
+  insideSandbox,
   pgrepSession,
   until,
   type Sandbox,
@@ -33,9 +41,22 @@ import {
 /**
  * Runs the built bundle (the file `link:td` exposes and npm would install)
  * with the current runtime against a throwaway HOME, every XDG folder inside
- * it, the keyfile gsettings backend and no graphical session. Nothing here
- * touches the real dotfiles or dconf database.
+ * it, the keyfile gsettings backend and no graphical session. On Windows the
+ * sandbox also replaces USERPROFILE, APPDATA, LOCALAPPDATA and the Documents
+ * folder (TD_DOCUMENTS_DIR). Nothing here touches the real dotfiles, dconf
+ * database, PowerShell profiles or Windows Terminal settings.
+ *
+ * Linux runs every test. The bash/zsh saves run on Linux and macOS; Windows
+ * runs the PowerShell profile save and the pipe terminal instead. The
+ * signal tests need util-linux `script`/`setpriv` and `/proc` (Linux only);
+ * Windows checks that a td killed outright has its terminal swept by the next
+ * td instead (Windows has no catchable SIGTERM).
  */
+const platform = currentPlatform();
+const windows = platform === 'windows';
+const hasPowerShell = windows && (await haveBinaries('powershell.exe'));
+const instanceFile = (sbx: Sandbox) =>
+  instanceFilePath(sbx.env, sbx.home, platform);
 const packageDir = resolve(
   import.meta.dirname,
   '../../../dist/apps/term-dashboard',
@@ -270,6 +291,12 @@ const EMPTY_MODEL: ShellBlockModel = {
   history: {},
 };
 
+const EMPTY_PS_MODEL: PowerShellBlockModel = {
+  aliases: [],
+  env: [],
+  psReadLine: {},
+};
+
 /** The file with every managed-block line (markers included) removed. */
 function withoutManagedBlock(text: string): string {
   const lines = text.split('\n');
@@ -313,6 +340,19 @@ describe('td bundle', () => {
       `/api/shells/${shell}/files/${fileId}`,
     );
     return json<SaveResult>(`/api/shells/${shell}/config/save`, {
+      method: 'POST',
+      body: JSON.stringify({ fileId, model, baseMtimeMs: view.mtimeMs }),
+    });
+  }
+
+  async function savePowerShellConfig(
+    fileId: 'powershell_profile' | 'pwsh_profile',
+    model: PowerShellBlockModel,
+  ): Promise<SaveResult> {
+    const view = await json<PowerShellFileView>(
+      `/api/powershell/files/${fileId}`,
+    );
+    return json<SaveResult>('/api/powershell/config/save', {
       method: 'POST',
       body: JSON.stringify({ fileId, model, baseMtimeMs: view.mtimeMs }),
     });
@@ -390,13 +430,10 @@ describe('td bundle', () => {
     });
     expect(reuse.status).toBe(401);
 
-    // A second td mints codes with the secret from the 0600 instance file.
-    const instance = JSON.parse(
-      await readFile(
-        join(sbx.env['XDG_RUNTIME_DIR'], 'term-dashboard', 'instance.json'),
-        'utf8',
-      ),
-    ) as { instanceSecret: string };
+    // A second td mints codes with the secret from the private instance file.
+    const instance = JSON.parse(await readFile(instanceFile(sbx), 'utf8')) as {
+      instanceSecret: string;
+    };
     const minted = await fetch(`${td?.origin}/api/launch-code`, {
       method: 'POST',
       headers: { authorization: `Bearer ${instance.instanceSecret}` },
@@ -461,7 +498,7 @@ describe('td bundle', () => {
     expect((await asset.text()).length).toBeGreaterThan(1000);
   });
 
-  it.skipIf(!hasZsh)(
+  it.skipIf(!hasZsh || windows)(
     'saves zsh Config mode into the managed block with a backup',
     async () => {
       const original = '# user zshrc\nalias ll="ls -l"\nexport EDITOR=vi\n';
@@ -488,28 +525,31 @@ describe('td bundle', () => {
     },
   );
 
-  it('saves bash Config mode into the managed block with a backup', async () => {
-    const original = '# user bashrc\ncase $- in *i*) ;; *) return;; esac\n';
-    const file = join(sbx.home, '.bashrc');
-    await writeFile(file, original);
+  it.skipIf(windows)(
+    'saves bash Config mode into the managed block with a backup',
+    async () => {
+      const original = '# user bashrc\ncase $- in *i*) ;; *) return;; esac\n';
+      const file = join(sbx.home, '.bashrc');
+      await writeFile(file, original);
 
-    const result = await saveShellConfig('bash', 'bashrc', {
-      ...EMPTY_MODEL,
-      exports: [{ name: 'TD_E2E', value: '1' }],
-      path: { prepend: ['~/bin'], append: [] },
-    });
-    expect(result.check.ok).toBe(true);
-    expect(result.check.argv.slice(0, 2)).toEqual(['bash', '-n']);
+      const result = await saveShellConfig('bash', 'bashrc', {
+        ...EMPTY_MODEL,
+        exports: [{ name: 'TD_E2E', value: '1' }],
+        path: { prepend: ['~/bin'], append: [] },
+      });
+      expect(result.check.ok).toBe(true);
+      expect(result.check.argv.slice(0, 2)).toEqual(['bash', '-n']);
 
-    const saved = await readFile(file, 'utf8');
-    expect(trimEnd(withoutManagedBlock(saved))).toBe(trimEnd(original));
-    expect(saved.slice(saved.indexOf(MANAGED_START))).toContain('TD_E2E');
+      const saved = await readFile(file, 'utf8');
+      expect(trimEnd(withoutManagedBlock(saved))).toBe(trimEnd(original));
+      expect(saved.slice(saved.indexOf(MANAGED_START))).toContain('TD_E2E');
 
-    expect(result.backup).not.toBeNull();
-    expect(await readFile(result.backup?.path as string, 'utf8')).toBe(
-      original,
-    );
-  });
+      expect(result.backup).not.toBeNull();
+      expect(await readFile(result.backup?.path as string, 'utf8')).toBe(
+        original,
+      );
+    },
+  );
 
   it('streams started and exited events for a shell save', async () => {
     const abort = new AbortController();
@@ -539,25 +579,30 @@ describe('td bundle', () => {
 
     try {
       const since = Date.now();
-      await saveShellConfig('bash', 'bashrc', {
-        ...EMPTY_MODEL,
-        aliases: [{ name: 'td_e2e', command: 'true' }],
-      });
+      // The save's syntax check: bash -n, or the PowerShell parser on Windows.
+      const check = windows ? 'powershell.exe' : 'bash';
+      if (windows) {
+        await savePowerShellConfig('powershell_profile', {
+          ...EMPTY_PS_MODEL,
+          aliases: [{ name: 'td_e2e', command: 'Get-Date' }],
+        });
+      } else {
+        await saveShellConfig('bash', 'bashrc', {
+          ...EMPTY_MODEL,
+          aliases: [{ name: 'td_e2e', command: 'true' }],
+        });
+      }
       let id = '';
       await until(
         () => {
           const started = events.find(
-            (e) =>
-              e.type === 'started' &&
-              e.ts >= since &&
-              e.argv[0] === 'bash' &&
-              e.argv[1] === '-n',
+            (e) => e.type === 'started' && e.ts >= since && e.argv[0] === check,
           );
           id = started?.id ?? '';
           return events.some((e) => e.type === 'exited' && e.id === id);
         },
-        10_000,
-        'bash -n started/exited events',
+        30_000,
+        `${check} started/exited events`,
       );
       const exited = events.find((e) => e.type === 'exited' && e.id === id);
       expect(exited).toMatchObject({ type: 'exited', code: 0, signal: null });
@@ -566,6 +611,65 @@ describe('td bundle', () => {
       await reading;
     }
   });
+
+  it.runIf(hasPowerShell)(
+    'saves the PowerShell profile Config mode with a backup, checked by the PowerShell parser',
+    async () => {
+      const original = 'Import-Module posh-git\r\n';
+      const file = join(sbx.documents, 'WindowsPowerShell', 'profile.ps1');
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, original);
+      const inventory = await json<TerminalInventory>('/api/inventory');
+      expect(inventory.platform).toBe('windows');
+      expect(inventory.powershell?.map((p) => p.path)).toEqual([
+        file,
+        join(sbx.documents, 'PowerShell', 'profile.ps1'),
+      ]);
+      expect(
+        insideSandbox(
+          sbx,
+          ...(inventory.windowsTerminal?.files ?? []).map((f) => f.path),
+        ),
+      ).toBe(true);
+
+      const result = await savePowerShellConfig('powershell_profile', {
+        ...EMPTY_PS_MODEL,
+        env: [{ name: 'TD_E2E', value: "it's $(not run)" }],
+      });
+      expect(result.check.ok).toBe(true);
+      expect(result.check.argv[0]).toBe('powershell.exe');
+      const saved = await readFile(file, 'utf8');
+      expect(saved.startsWith(original)).toBe(true);
+      expect(saved).toContain("$env:TD_E2E = 'it''s $(not run)'");
+      expect(await readFile(result.backup?.path as string, 'utf8')).toBe(
+        original,
+      );
+      expect(insideSandbox(sbx, result.backup?.path as string)).toBe(true);
+    },
+  );
+
+  it.runIf(hasPowerShell)(
+    'runs a command in the Windows pipe terminal',
+    async () => {
+      const client = await openPty(td?.port as number, token);
+      try {
+        await client.ready();
+        client.send('Write-Output ("td-" + "ok")\r');
+        await until(
+          // td echoes the typed line; the result is what is left.
+          () => client.output().includes('td-ok\r\n'),
+          30_000,
+          'td-ok output',
+        ).catch((error: Error) => {
+          throw new Error(
+            `${error.message}; terminal output: ${JSON.stringify(client.output())}`,
+          );
+        });
+      } finally {
+        client.ws.close();
+      }
+    },
+  );
 
   it.skipIf(!hasPtyTools)('echoes through the PTY WebSocket', async () => {
     const client = await openPty(td?.port as number, token);
@@ -641,12 +745,8 @@ describe('td bundle', () => {
   );
 
   it('hands a second start over to the running instance', async () => {
-    const instanceFile = join(
-      sbx.env['XDG_RUNTIME_DIR'],
-      'term-dashboard',
-      'instance.json',
-    );
-    expect(statSync(instanceFile).mode & 0o777).toBe(0o600);
+    const file = instanceFile(sbx);
+    if (!windows) expect(statSync(file).mode & 0o777).toBe(0o600);
 
     const second = await runTd(sbx, ['--no-open', '--port', '0']);
     expect(second.code, second.stderr).toBe(0);
@@ -667,27 +767,29 @@ describe('td bundle', () => {
     });
     expect(settings.status).toBe(200);
 
-    const instance = JSON.parse(await readFile(instanceFile, 'utf8')) as {
+    const instance = JSON.parse(await readFile(file, 'utf8')) as {
       pid: number;
       port: number;
     };
     expect(instance).toMatchObject({ pid: td?.child.pid, port: td?.port });
   });
 
-  it('serves a connection whose /proc/net/tcp owner is the current user', async () => {
+  it('serves a connection whose owner (uid, or SID on Windows) is the current user', async () => {
     const port = td?.port as number;
     const socket = connect(port, '127.0.0.1');
     await new Promise<void>((r) => socket.once('connect', () => r()));
     // The lookup td runs on accept, done here for the same socket.
+    const runner = new ProcessCommandRunner(createActivityBus());
+    const me = await processIdentity(platform, runner);
     expect(
-      await readPeerUid(
+      await peerOwnerProbe(platform, runner)(
         {
           address: socket.localAddress as string,
           port: socket.localPort as number,
         },
         { address: '127.0.0.1', port },
       ),
-    ).toBe(process.getuid?.());
+    ).toBe(me.owner);
     const response = await new Promise<string>((resolve) => {
       let data = '';
       socket.on('data', (d: Buffer) => (data += d.toString()));
@@ -698,6 +800,63 @@ describe('td bundle', () => {
     });
     expect(response).toMatch(/^HTTP\/1\.1 200/);
     expect(response).toContain('"app":"term-dashboard"');
+  });
+});
+
+/** The process exists (Windows has no zombies to tell apart). */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe.runIf(hasPowerShell)('td killed outright on Windows', () => {
+  let sbx: Sandbox;
+  const tds: TdProcess[] = [];
+
+  beforeEach(async () => {
+    sbx = await createSandbox('td-e2e-sweep-');
+  });
+  afterEach(async () => {
+    for (const td of tds.splice(0)) await stopTd(td, 'SIGKILL');
+    await sbx.cleanup();
+  });
+
+  // PowerShell usually ends with its pipes; whatever survives is swept by
+  // the next td (the sweep itself: src/pty/orphan-sweep.spec.ts).
+  it('records its terminal, and nothing of it outlives the next start', async () => {
+    const first = await startTd(sbx);
+    tds.push(first);
+    const token = await exchangeCode(first.origin, first.launchCode);
+    const client = await openPty(first.port, token);
+    const shell = await client.ready();
+    // Busy in a command, PowerShell does not notice its input pipe closing.
+    client.send('Start-Sleep -Seconds 300\r');
+    await until(
+      () => {
+        try {
+          const info = JSON.parse(readFileSync(instanceFile(sbx), 'utf8')) as {
+            ptys?: number[];
+          };
+          return info.ptys?.includes(shell) ?? false;
+        } catch {
+          return false;
+        }
+      },
+      20_000,
+      'terminal pid in the instance file',
+    );
+    // TerminateProcess: no exit handler runs, as when td crashes.
+    first.child.kill('SIGKILL');
+    await first.exited;
+    client.ws.close();
+
+    const second = await startTd(sbx);
+    tds.push(second);
+    await until(() => !alive(shell), 30_000, 'the orphaned PowerShell to end');
   });
 });
 
@@ -754,11 +913,7 @@ describe.skipIf(!hasPtyTools)('td stopped by a signal', () => {
           `td's terminal processes to end after ${signal}`,
         );
         expect(tree.filter(running)).toEqual([]);
-        expect(
-          existsSync(
-            join(sbx.env['XDG_RUNTIME_DIR'], 'term-dashboard', 'instance.json'),
-          ),
-        ).toBe(false);
+        expect(existsSync(instanceFile(sbx))).toBe(false);
       } finally {
         activity.destroy();
         client.ws.close();

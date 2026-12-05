@@ -1,11 +1,11 @@
+import { canonicalAddress, isPeerAllowed } from './endpoint';
 import {
-  canonicalAddress,
   decodeAddress,
   findPeerUid,
-  isPeerAllowed,
+  linuxPeerOwner,
   parseProcNetTcp,
   readPeerUid,
-} from './peer-uid';
+} from './linux';
 
 const HEADER =
   '  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode';
@@ -91,7 +91,9 @@ describe('findPeerUid', () => {
       server,
     );
     expect(uid).toBe(1001);
-    expect(isPeerAllowed(uid, 1000)).toBe(false);
+    expect(isPeerAllowed(uid === null ? null : String(uid), '1000')).toBe(
+      false,
+    );
   });
 
   it('returns null for a missing row, which is refused', () => {
@@ -101,8 +103,32 @@ describe('findPeerUid', () => {
       server,
     );
     expect(uid).toBeNull();
-    expect(isPeerAllowed(uid, 1000)).toBe(false);
-    expect(isPeerAllowed(1000, 1000)).toBe(true);
+    expect(isPeerAllowed(uid === null ? null : String(uid), '1000')).toBe(
+      false,
+    );
+    expect(isPeerAllowed('1000', '1000')).toBe(true);
+  });
+
+  it("never matches td's own accepted socket, even when it is the only row", () => {
+    const own = rows.filter((r) => r.local.port === 4801 && r.uid === 1000);
+    expect(own.length).toBeGreaterThan(0);
+    expect(
+      findPeerUid(own, { address: '127.0.0.1', port: 54321 }, server),
+    ).toBeNull();
+  });
+
+  it('refuses a reused port that matches twice', () => {
+    const reused = parseProcNetTcp(
+      [
+        HEADER,
+        row(0, '0100007F:D431', '0100007F:12C1', '06', 1001),
+        row(1, '0100007F:D431', '0100007F:12C1', '01', 1000),
+      ].join('\n'),
+      'LE',
+    );
+    expect(
+      findPeerUid(reused, { address: '127.0.0.1', port: 54321 }, server),
+    ).toBeNull();
   });
 
   it('matches IPv4-mapped rows of tcp6 against either address form', () => {
@@ -136,11 +162,32 @@ describe('readPeerUid', () => {
       { read, retryMs: 1 },
     );
     expect(uid).toBe(1000);
+    // Both files are read on every attempt, so a match in each is ambiguous.
     expect(read.mock.calls.map((c) => c[0])).toEqual([
       '/proc/net/tcp',
       '/proc/net/tcp6',
       '/proc/net/tcp',
+      '/proc/net/tcp6',
     ]);
+  });
+
+  it('refuses a connection listed in both tcp and tcp6', async () => {
+    const both = [
+      HEADER,
+      row(
+        0,
+        '0000000000000000FFFF00000100007F:D431',
+        '0000000000000000FFFF00000100007F:12C1',
+        '01',
+        1000,
+      ),
+    ].join('\n');
+    const uid = await readPeerUid(
+      { address: '127.0.0.1', port: 54321 },
+      server,
+      { read: async (p) => (p.endsWith('tcp6') ? both : TCP), retryMs: 1 },
+    );
+    expect(uid).toBeNull();
   });
 
   it('fails closed when no row turns up or /proc cannot be read', async () => {
@@ -161,5 +208,13 @@ describe('readPeerUid', () => {
       },
     );
     expect(unreadable).toBeNull();
+  });
+});
+
+describe.runIf(process.platform === 'linux')('linuxPeerOwner', () => {
+  it('reads the real /proc and fails closed for an unknown connection', async () => {
+    expect(
+      await linuxPeerOwner({ address: '127.0.0.1', port: 1 }, server),
+    ).toBeNull();
   });
 });

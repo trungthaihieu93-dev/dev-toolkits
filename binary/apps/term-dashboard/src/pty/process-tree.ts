@@ -1,10 +1,71 @@
 import { readdir, readFile, readlink } from 'node:fs/promises';
+import type { CommandRunner } from '../exec/command-runner';
 
 /**
- * Read-only `/proc` probes for the PTY: find the shell `script` started, its
- * tty, and every process of a session. No processes are spawned, so they
- * also work while td shuts down on a signal.
+ * Process-tree probes for the PTY: find the shell `script` started, its tty,
+ * and every process of a terminal.
+ *
+ * Linux reads `/proc` (no processes are spawned, so they also work while td
+ * shuts down on a signal). macOS has no `/proc`: it runs `ps` through the
+ * CommandRunner (see `psTable`).
  */
+
+/** One row of `ps -axo pid=,ppid=,pgid=,tty=` (macOS). */
+export interface PsRow {
+  pid: number;
+  ppid: number;
+  pgid: number;
+  /** `/dev/ttys003`, or null for a process without a terminal (`??`). */
+  tty: string | null;
+}
+
+export const PS_ARGV = ['ps', '-axo', 'pid=,ppid=,pgid=,tty='] as const;
+
+/** Parse `ps -axo pid=,ppid=,pgid=,tty=` output; malformed lines are skipped. */
+export function parsePsTable(text: string): PsRow[] {
+  const rows: PsRow[] = [];
+  for (const line of text.split('\n')) {
+    const f = line.trim().split(/\s+/);
+    if (f.length !== 4) continue;
+    const [pid, ppid, pgid] = f.slice(0, 3).map(Number);
+    if (![pid, ppid, pgid].every((n) => Number.isInteger(n) && n >= 0)) {
+      continue;
+    }
+    const tty = /^ttys?\d+$/.test(f[3]) ? `/dev/${f[3]}` : null;
+    rows.push({ pid, ppid, pgid, tty });
+  }
+  return rows;
+}
+
+/** Every process, from `ps` through `runner`; empty when ps fails. */
+export async function psTable(runner: CommandRunner): Promise<PsRow[]> {
+  const r = await runner.run(PS_ARGV, { timeoutMs: 5000 });
+  return r.code === 0 && !r.error ? parsePsTable(r.stdout) : [];
+}
+
+/**
+ * The processes of one macOS terminal: `script` (whose process group is
+ * its pid, as td starts it detached), the shell, and everything else on the
+ * shell's tty, background jobs included. td's own pid and group never count.
+ */
+export function terminalPids(
+  rows: readonly PsRow[],
+  scriptPid: number,
+  tty: string | null,
+  own: { pid: number; pgid: number | null } = { pid: process.pid, pgid: null },
+): number[] {
+  if (scriptPid <= 1) return [];
+  return rows
+    .filter(
+      (r) =>
+        r.pid !== own.pid &&
+        r.pgid !== own.pgid &&
+        (r.pid === scriptPid ||
+          r.pgid === scriptPid ||
+          (tty !== null && r.tty === tty)),
+    )
+    .map((r) => r.pid);
+}
 
 export interface ProcStat {
   pid: number;

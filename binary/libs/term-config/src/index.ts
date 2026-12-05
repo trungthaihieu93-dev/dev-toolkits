@@ -11,4 +11,6 @@ export * from './ghostty/schema';
 export * from './shell/managed-block';
 export * from './shell/model';
 export * from './shell/outside';
+export * from './shell/powershell';
 export * from './validate';
+export * from './windows-terminal';

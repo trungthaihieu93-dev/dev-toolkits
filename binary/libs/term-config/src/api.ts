@@ -29,6 +29,14 @@
 // ---------------------------------------------------------------------------
 // Shared identifiers
 
+/** Operating system td runs on (the same names as `Os` in libs/core). */
+export type TdPlatform = 'linux' | 'macos' | 'windows';
+export const TD_PLATFORMS: readonly TdPlatform[] = [
+  'linux',
+  'macos',
+  'windows',
+];
+
 export type ShellName = 'bash' | 'zsh';
 export const SHELL_NAMES: readonly ShellName[] = ['bash', 'zsh'];
 
@@ -41,7 +49,9 @@ export const TERMINAL_KINDS: readonly TerminalKind[] = [
 
 /**
  * Files td may read or write. Clients name files by id, never by path; the
- * server resolves ids against the target `HOME`/`XDG_CONFIG_HOME`.
+ * server resolves ids against the target `HOME`/`XDG_CONFIG_HOME` (and on
+ * Windows `Documents` and `%LOCALAPPDATA%`). Each platform uses only the ids
+ * in `PLATFORM_FILE_IDS`.
  */
 export type FileId =
   | 'bashrc'
@@ -52,7 +62,14 @@ export type FileId =
   | 'zshenv'
   | 'zprofile'
   | 'ghostty'
-  | 'ghostty-legacy';
+  | 'ghostty-legacy'
+  | 'ghostty-macos'
+  | 'ghostty-macos-legacy'
+  | 'powershell_profile'
+  | 'pwsh_profile'
+  | 'windows-terminal'
+  | 'windows-terminal-preview'
+  | 'windows-terminal-unpackaged';
 export const FILE_IDS: readonly FileId[] = [
   'bashrc',
   'bash_profile',
@@ -63,10 +80,116 @@ export const FILE_IDS: readonly FileId[] = [
   'zprofile',
   'ghostty',
   'ghostty-legacy',
+  'ghostty-macos',
+  'ghostty-macos-legacy',
+  'powershell_profile',
+  'pwsh_profile',
+  'windows-terminal',
+  'windows-terminal-preview',
+  'windows-terminal-unpackaged',
 ];
 
-/** `ghostty` = `$XDG_CONFIG_HOME/ghostty/config.ghostty`, `ghostty-legacy` = `.../config`. */
-export type GhosttyFileId = Extract<FileId, 'ghostty' | 'ghostty-legacy'>;
+/**
+ * Ghostty config files in Ghostty's load order (later files win):
+ * - `ghostty` = `$XDG_CONFIG_HOME/ghostty/config.ghostty`
+ * - `ghostty-legacy` = `$XDG_CONFIG_HOME/ghostty/config`
+ * - `ghostty-macos` = `~/Library/Application Support/com.mitchellh.ghostty/config.ghostty` (macOS)
+ * - `ghostty-macos-legacy` = `~/Library/Application Support/com.mitchellh.ghostty/config` (macOS)
+ */
+export type GhosttyFileId = Extract<
+  FileId,
+  'ghostty' | 'ghostty-legacy' | 'ghostty-macos' | 'ghostty-macos-legacy'
+>;
+export const GHOSTTY_FILE_IDS: readonly GhosttyFileId[] = [
+  'ghostty',
+  'ghostty-legacy',
+  'ghostty-macos',
+  'ghostty-macos-legacy',
+];
+
+/**
+ * PowerShell profiles (`CurrentUserAllHosts`) under the Documents folder:
+ * `powershell_profile` = Windows PowerShell 5.1 (`WindowsPowerShell\profile.ps1`),
+ * `pwsh_profile` = PowerShell 7 (`PowerShell\profile.ps1`).
+ */
+export type PowerShellFileId = Extract<
+  FileId,
+  'powershell_profile' | 'pwsh_profile'
+>;
+export const POWERSHELL_FILE_IDS: readonly PowerShellFileId[] = [
+  'powershell_profile',
+  'pwsh_profile',
+];
+
+/** Windows Terminal `settings.json`: stable, Preview and unpackaged installs. */
+export type WindowsTerminalFileId = Extract<
+  FileId,
+  | 'windows-terminal'
+  | 'windows-terminal-preview'
+  | 'windows-terminal-unpackaged'
+>;
+export const WINDOWS_TERMINAL_FILE_IDS: readonly WindowsTerminalFileId[] = [
+  'windows-terminal',
+  'windows-terminal-preview',
+  'windows-terminal-unpackaged',
+];
+
+/** Short names for messages and tabs (the full path comes with each view). */
+export const FILE_LABELS: Readonly<Record<FileId, string>> = {
+  bashrc: '.bashrc',
+  bash_profile: '.bash_profile',
+  bash_aliases: '.bash_aliases',
+  profile: '.profile',
+  zshrc: '.zshrc',
+  zshenv: '.zshenv',
+  zprofile: '.zprofile',
+  ghostty: 'config.ghostty',
+  'ghostty-legacy': 'config',
+  'ghostty-macos': 'Application Support config.ghostty',
+  'ghostty-macos-legacy': 'Application Support config',
+  powershell_profile: 'Windows PowerShell profile.ps1',
+  pwsh_profile: 'PowerShell 7 profile.ps1',
+  'windows-terminal': 'Windows Terminal settings.json',
+  'windows-terminal-preview': 'Windows Terminal Preview settings.json',
+  'windows-terminal-unpackaged': 'Windows Terminal (unpackaged) settings.json',
+};
+
+/** The file ids td reads and writes on each platform. */
+export const PLATFORM_FILE_IDS: Readonly<
+  Record<TdPlatform, readonly FileId[]>
+> = {
+  linux: [
+    'bashrc',
+    'bash_profile',
+    'bash_aliases',
+    'profile',
+    'zshrc',
+    'zshenv',
+    'zprofile',
+    'ghostty',
+    'ghostty-legacy',
+  ],
+  macos: [
+    'bashrc',
+    'bash_profile',
+    'bash_aliases',
+    'profile',
+    'zshrc',
+    'zshenv',
+    'zprofile',
+    'ghostty',
+    'ghostty-legacy',
+    'ghostty-macos',
+    'ghostty-macos-legacy',
+  ],
+  windows: [
+    'powershell_profile',
+    'pwsh_profile',
+    'windows-terminal',
+    'windows-terminal-preview',
+    'windows-terminal-unpackaged',
+  ],
+};
 
 /** Shell files per shell; the first entry is the one Config mode edits. */
 export const SHELL_FILE_IDS: Readonly<Record<ShellName, readonly FileId[]>> = {
@@ -193,14 +316,57 @@ export interface ShellInfo {
   lastBackup: string | null;
 }
 
+export interface WindowsTerminalFileRef extends ConfigFileRef {
+  id: WindowsTerminalFileId;
+  /** `Windows Terminal`, `Windows Terminal Preview`, `Windows Terminal (unpackaged)`. */
+  label: string;
+}
+
+/** Windows Terminal installs, found by their settings files. */
+export interface WindowsTerminalInfo {
+  files: WindowsTerminalFileRef[];
+}
+
+export interface PowerShellInfo {
+  fileId: PowerShellFileId;
+  /** `Windows PowerShell 5.1` or `PowerShell 7`. */
+  label: string;
+  installed: boolean;
+  binary: string | null;
+  path: string;
+  exists: boolean;
+  /** The profile holds a `# >>> term-dashboard >>>` block. */
+  managedBlock: boolean;
+  /** Backup timestamp of the newest backup of the profile. */
+  lastBackup: string | null;
+}
+
+/**
+ * What exists on this machine. Every field is always present; the parts a
+ * platform does not have are empty: `terminals` (gsettings) and `shells`
+ * (bash, zsh) are empty on Windows, `ghostty.files` is empty on Windows,
+ * `windowsTerminal` is null and `powershell` empty off Windows.
+ */
 export interface TerminalInventory {
+  /** Absent from td builds before cross-platform support (Linux). */
+  platform?: TdPlatform;
   home: string;
   loginShell: string | null;
   ghostty: GhosttyInfo;
   terminals: GSettingsTerminalInfo[];
   shells: ShellInfo[];
-  /** Terminal page (needs util-linux `script`). */
-  pty: Availability;
+  /** Windows only. */
+  windowsTerminal?: WindowsTerminalInfo | null;
+  /** Windows only: Windows PowerShell 5.1 and PowerShell 7 profiles. */
+  powershell?: PowerShellInfo[];
+  /**
+   * Terminal page: util-linux `script` on Linux, BSD `script` on macOS, a
+   * pipe-backed PowerShell on Windows (see `limited`).
+   */
+  pty: Availability & {
+    /** Set when the terminal works without a real pty; what it cannot do. */
+    limited?: string[];
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -562,6 +728,205 @@ export interface OhMyZshCatalog {
 }
 
 // ---------------------------------------------------------------------------
+// PowerShell profiles (`/api/powershell/...`, Windows)
+
+export type PSReadLineEditMode = 'Windows' | 'Emacs' | 'Vi';
+export const PSREADLINE_EDIT_MODES: readonly PSReadLineEditMode[] = [
+  'Windows',
+  'Emacs',
+  'Vi',
+];
+export type PSReadLinePredictionSource = 'None' | 'History';
+export const PSREADLINE_PREDICTION_SOURCES: readonly PSReadLinePredictionSource[] =
+  ['None', 'History'];
+export type PSReadLineBellStyle = 'None' | 'Visual' | 'Audible';
+export const PSREADLINE_BELL_STYLES: readonly PSReadLineBellStyle[] = [
+  'None',
+  'Visual',
+  'Audible',
+];
+
+/** `Set-PSReadLineOption` parameters td manages; unset ones are left alone. */
+export interface PSReadLineOptions {
+  editMode?: PSReadLineEditMode;
+  /** PSReadLine 2.1 or newer (PowerShell 7); 5.1 ships 2.0. */
+  predictionSource?: PSReadLinePredictionSource;
+  historyNoDuplicates?: boolean;
+  bellStyle?: PSReadLineBellStyle;
+}
+
+/**
+ * What Config mode edits in a PowerShell profile; it renders into the
+ * `# >>> term-dashboard >>>` block.
+ * - `aliases` become functions (`function gs { git status @args }`), since a
+ *   PowerShell alias cannot carry arguments.
+ * - `env` sets `$env:NAME` to the literal value.
+ * - `prompt` is the body of `function prompt { ... }` (one line).
+ */
+export interface PowerShellBlockModel {
+  aliases: ShellAlias[];
+  env: ShellExport[];
+  prompt?: string;
+  psReadLine: PSReadLineOptions;
+  /** Unknown lines inside the block, preserved verbatim. */
+  extra?: string[];
+}
+
+/** `GET /api/powershell/files/:fileId`. */
+export interface PowerShellFileView {
+  fileId: PowerShellFileId;
+  label: string;
+  path: string;
+  exists: boolean;
+  content: string;
+  mtimeMs: number | null;
+  block: ManagedBlockState;
+  /** Parsed block; null when the markers are malformed (see `modelError`). */
+  model: PowerShellBlockModel | null;
+  modelError?: string;
+  /** Set when td will not write the file (it is not UTF-8); the reason. */
+  readOnly?: string;
+}
+
+/** `POST /api/powershell/config/{preview|save}`. */
+export interface PowerShellConfigSaveRequest {
+  fileId: PowerShellFileId;
+  model: PowerShellBlockModel;
+  baseMtimeMs: number | null;
+}
+
+/** `POST /api/powershell/raw/{preview|save}`. */
+export interface PowerShellRawSaveRequest {
+  fileId: PowerShellFileId;
+  content: string;
+  baseMtimeMs: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// Windows Terminal (`/api/windows-terminal/...`, Windows)
+
+/** A JSON value as it appears in settings.json. */
+export type JsonValue =
+  | null
+  | boolean
+  | number
+  | string
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
+/**
+ * Appearance keys td edits in `profiles.defaults` and `profiles.list[]`.
+ * Dotted keys are nested (`font.face` is `"font": { "face": ... }`).
+ */
+export type WindowsTerminalAppearanceKey =
+  | 'colorScheme'
+  | 'font.face'
+  | 'font.size'
+  | 'font.weight'
+  | 'cursorShape'
+  | 'cursorColor'
+  | 'foreground'
+  | 'background'
+  | 'selectionBackground'
+  | 'opacity'
+  | 'useAcrylic'
+  | 'backgroundImage'
+  | 'backgroundImageOpacity'
+  | 'backgroundImageStretchMode'
+  | 'padding'
+  | 'antialiasingMode'
+  | 'intenseTextStyle'
+  | 'adjustIndistinguishableColors'
+  | 'scrollbarState'
+  | 'retroTerminalEffect';
+
+/** Color keys of a `schemes[]` entry (besides `name`). */
+export type WindowsTerminalSchemeColor =
+  | 'background'
+  | 'foreground'
+  | 'cursorColor'
+  | 'selectionBackground'
+  | 'black'
+  | 'red'
+  | 'green'
+  | 'yellow'
+  | 'blue'
+  | 'purple'
+  | 'cyan'
+  | 'white'
+  | 'brightBlack'
+  | 'brightRed'
+  | 'brightGreen'
+  | 'brightYellow'
+  | 'brightBlue'
+  | 'brightPurple'
+  | 'brightCyan'
+  | 'brightWhite';
+
+export interface WindowsTerminalProfileView {
+  /** Profiles without a guid are listed but cannot be edited. */
+  guid: string | null;
+  name: string;
+  hidden: boolean;
+  source: string | null;
+  /** The allowlisted appearance keys the profile sets. */
+  appearance: Partial<Record<WindowsTerminalAppearanceKey, JsonValue>>;
+}
+
+export interface WindowsTerminalSchemeView {
+  name: string;
+  colors: Partial<Record<WindowsTerminalSchemeColor, string>>;
+}
+
+/** `GET /api/windows-terminal/:fileId`. */
+export interface WindowsTerminalView {
+  fileId: WindowsTerminalFileId;
+  label: string;
+  path: string;
+  exists: boolean;
+  mtimeMs: number | null;
+  /** The file is not valid JSONC: the parser's message; nothing can be edited. */
+  parseError?: string;
+  /** Set when td will not write the file (it is not UTF-8); the reason. */
+  readOnly?: string;
+  /** `profiles` is an object with `defaults` (not the old bare list). */
+  defaultsSupported: boolean;
+  defaults: Partial<Record<WindowsTerminalAppearanceKey, JsonValue>>;
+  profiles: WindowsTerminalProfileView[];
+  schemes: WindowsTerminalSchemeView[];
+}
+
+export type WindowsTerminalTarget =
+  | { kind: 'defaults' }
+  | { kind: 'profile'; guid: string };
+
+export type WindowsTerminalEdit =
+  | {
+      op: 'set';
+      target: WindowsTerminalTarget;
+      key: WindowsTerminalAppearanceKey;
+      value: JsonValue;
+    }
+  | {
+      op: 'unset';
+      target: WindowsTerminalTarget;
+      key: WindowsTerminalAppearanceKey;
+    }
+  /** Create the scheme or set the given colors of an existing one. */
+  | {
+      op: 'setScheme';
+      name: string;
+      colors: Partial<Record<WindowsTerminalSchemeColor, string>>;
+    }
+  | { op: 'removeScheme'; name: string };
+
+/** `POST /api/windows-terminal/:fileId/{preview|save}`. */
+export interface WindowsTerminalSaveRequest {
+  edits: WindowsTerminalEdit[];
+  baseMtimeMs: number | null;
+}
+
+// ---------------------------------------------------------------------------
 // Backups (`/api/backups/...`)
 
 /** `YYYYMMDDTHHMMSSZ` with an optional `-N` suffix for same-second backups. */
@@ -725,6 +1090,18 @@ export const API_PATHS = {
   shellRaw: (shell: ShellName, action: 'preview' | 'save') =>
     `/api/shells/${seg(shell)}/raw/${action}`,
   ohMyZsh: (shell: ShellName) => `/api/shells/${seg(shell)}/oh-my-zsh`,
+  powershellFile: (fileId: PowerShellFileId) =>
+    `/api/powershell/files/${seg(fileId)}`,
+  powershellConfig: (action: 'preview' | 'save') =>
+    `/api/powershell/config/${action}`,
+  powershellRaw: (action: 'preview' | 'save') =>
+    `/api/powershell/raw/${action}`,
+  windowsTerminal: (fileId: WindowsTerminalFileId) =>
+    `/api/windows-terminal/${seg(fileId)}`,
+  windowsTerminalAction: (
+    fileId: WindowsTerminalFileId,
+    action: 'preview' | 'save',
+  ) => `/api/windows-terminal/${seg(fileId)}/${action}`,
   backups: '/api/backups',
   backupFile: (fileId: FileId, ts: BackupTimestamp) =>
     `/api/backups/files/${seg(fileId)}/${seg(ts)}`,

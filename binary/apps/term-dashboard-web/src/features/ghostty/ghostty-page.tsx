@@ -1,5 +1,6 @@
 import {
   API_PATHS,
+  FILE_LABELS,
   type GhosttyConfigView,
   type GhosttyEdit,
   type GhosttyFileView,
@@ -8,6 +9,7 @@ import {
   type GhosttySaveResult,
   type GhosttySchema,
   type NameList,
+  type TdPlatform,
 } from '@dev-toolchain/term-config';
 import { InfoIcon, RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -48,13 +50,11 @@ import {
   withSavedMtimes,
 } from './ghostty-fields';
 
-/** Ghostty's default `reload_config` binding on Linux. */
-const RELOAD_SHORTCUT = 'ctrl+shift+,';
+/** Ghostty's default `reload_config` binding (cmd on macOS, ctrl elsewhere). */
+export const reloadShortcut = (platform: TdPlatform | undefined) =>
+  platform === 'macos' ? 'cmd+shift+,' : 'ctrl+shift+,';
 
-const FILE_LABEL: Record<GhosttyFileView['id'], string> = {
-  ghostty: 'config.ghostty',
-  'ghostty-legacy': 'config',
-};
+const FILE_LABEL: Readonly<Record<GhosttyFileView['id'], string>> = FILE_LABELS;
 
 function FileTab({ file }: { file: GhosttyFileView }) {
   return (
@@ -136,6 +136,10 @@ function GhosttyEditor({
   fonts: string[];
 }) {
   const api = useApi();
+  const inventory = useInventory();
+  const reloadKeys = reloadShortcut(
+    inventory.status === 'ready' ? inventory.data.platform : undefined,
+  );
   const toast = useToast();
   const [config, setConfig] = useState(initialConfig);
   const [staged, setStaged] = useState<Map<string, GhosttyEdit>>(new Map());
@@ -221,7 +225,7 @@ function GhosttyEditor({
         toast({
           tone: 'success',
           title: 'Ghostty config saved',
-          description: `Reload it in Ghostty with ${RELOAD_SHORTCUT}.`,
+          description: `Reload it in Ghostty with ${reloadKeys}.`,
         });
       },
     });
@@ -292,7 +296,7 @@ function GhosttyEditor({
             <p className="text-muted-foreground">
               Ghostty does not reload by itself. Press{' '}
               <kbd className="rounded-sm border px-1 font-mono text-foreground">
-                {RELOAD_SHORTCUT}
+                {reloadKeys}
               </kbd>{' '}
               in a Ghostty window (reload_config) or restart it.
               {saved.results.some((r) => r.backup) &&

@@ -36,6 +36,7 @@ describe.skipIf(!ready)('PTY over a real WebSocket', () => {
       out: { write: (s) => out.push(s) },
       err: { write: () => undefined },
       uid: process.getuid?.() || 1000,
+      owner: String(process.getuid?.() ?? 1000),
       pid: process.pid,
       version: '0.0.0-test',
       instanceFile: join(

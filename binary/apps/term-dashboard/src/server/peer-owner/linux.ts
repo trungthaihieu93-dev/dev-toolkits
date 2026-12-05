@@ -1,12 +1,11 @@
 import { readFile } from 'node:fs/promises';
-import { isIPv4 } from 'node:net';
 import { endianness } from 'node:os';
-
-/** One end of a TCP connection. */
-export interface Endpoint {
-  address: string;
-  port: number;
-}
+import {
+  canonicalAddress,
+  findPeerOwner,
+  type Endpoint,
+  type SocketRow,
+} from './endpoint';
 
 /** A socket row of `/proc/net/tcp` or `/proc/net/tcp6`. */
 export interface TcpRow {
@@ -26,21 +25,6 @@ function wordBytes(hex: string, order: Endianness): number[] | null {
   if (!/^[0-9A-Fa-f]{8}$/.test(hex)) return null;
   const bytes = [0, 2, 4, 6].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return order === 'LE' ? bytes.reverse() : bytes;
-}
-
-/**
- * Address text in one canonical form: dotted IPv4 (IPv4-mapped IPv6 is
- * unwrapped) or compressed lower-case IPv6.
- */
-export function canonicalAddress(address: string): string | null {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-  if (mapped) return mapped[1];
-  if (isIPv4(address)) return address;
-  try {
-    return new URL(`http://[${address}]/`).hostname.slice(1, -1);
-  } catch {
-    return null;
-  }
 }
 
 /** `0100007F` → `127.0.0.1`; 32 hex digits → IPv6 (v4-mapped unwrapped). */
@@ -92,30 +76,21 @@ export function parseProcNetTcp(
   return rows;
 }
 
-const sameEndpoint = (a: Endpoint, b: Endpoint) =>
-  a.port === b.port &&
-  canonicalAddress(a.address) !== null &&
-  canonicalAddress(a.address) === canonicalAddress(b.address);
+const toSocketRows = (rows: readonly TcpRow[]): SocketRow[] =>
+  rows.map((r) => ({ local: r.local, remote: r.remote, owner: String(r.uid) }));
 
 /**
- * uid of the socket on the client side of a loopback connection: the row
- * whose local end is the client and whose remote end is the server. null when
- * there is no such row.
+ * uid of the socket on the client side of a loopback connection (see
+ * `findPeerOwner`); null when there is no such row or more than one.
  */
 export function findPeerUid(
   rows: readonly TcpRow[],
   client: Endpoint,
   server: Endpoint,
 ): number | null {
-  const row = rows.find(
-    (r) => sameEndpoint(r.local, client) && sameEndpoint(r.remote, server),
-  );
-  return row ? row.uid : null;
+  const owner = findPeerOwner(toSocketRows(rows), client, server);
+  return owner === null ? null : Number(owner);
 }
-
-/** A connection is accepted only when its peer is known to be `ownUid`. */
-export const isPeerAllowed = (peerUid: number | null, ownUid: number) =>
-  peerUid !== null && peerUid === ownUid;
 
 export const PROC_NET_TCP = ['/proc/net/tcp', '/proc/net/tcp6'] as const;
 
@@ -125,7 +100,11 @@ export interface ReadPeerUidOptions {
   retryMs?: number;
 }
 
-/** Look the client end of a loopback connection up in `/proc/net/tcp{,6}`. */
+/**
+ * Look the client end of a loopback connection up in `/proc/net/tcp{,6}`
+ * (both files together, so a match in each is ambiguous). Read-only, no
+ * process is spawned.
+ */
 export async function readPeerUid(
   client: Endpoint,
   server: Endpoint,
@@ -133,14 +112,24 @@ export async function readPeerUid(
 ): Promise<number | null> {
   const read = opts.read ?? ((path: string) => readFile(path, 'utf8'));
   for (let attempt = 0; attempt < 2; attempt++) {
+    const rows: TcpRow[] = [];
     for (const path of PROC_NET_TCP) {
-      const text = await read(path).catch(() => '');
-      const uid = findPeerUid(parseProcNetTcp(text), client, server);
-      if (uid !== null) return uid;
+      rows.push(...parseProcNetTcp(await read(path).catch(() => '')));
     }
+    const uid = findPeerUid(rows, client, server);
+    if (uid !== null) return uid;
     if (attempt === 0) {
       await new Promise((r) => setTimeout(r, opts.retryMs ?? 25));
     }
   }
   return null;
+}
+
+/** The Linux `PeerOwnerProbe`: the uid as text. */
+export async function linuxPeerOwner(
+  client: Endpoint,
+  server: Endpoint,
+): Promise<string | null> {
+  const uid = await readPeerUid(client, server);
+  return uid === null ? null : String(uid);
 }

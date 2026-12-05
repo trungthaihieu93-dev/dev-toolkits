@@ -1,6 +1,7 @@
 import {
   API_PATHS,
   CONFIG_MODE_FILE_IDS,
+  FILE_LABELS,
   emptyShellModel,
   SHELL_FILE_IDS,
   validateShellModel,
@@ -42,17 +43,7 @@ import { ShellConfigForm } from './shell-config-form';
 
 export type ShellMode = 'config' | 'monaco';
 
-const FILE_NAMES: Record<FileId, string> = {
-  bashrc: '.bashrc',
-  bash_profile: '.bash_profile',
-  bash_aliases: '.bash_aliases',
-  profile: '.profile',
-  zshrc: '.zshrc',
-  zshenv: '.zshenv',
-  zprofile: '.zprofile',
-  ghostty: 'config.ghostty',
-  'ghostty-legacy': 'config',
-};
+const FILE_NAMES: Readonly<Record<FileId, string>> = FILE_LABELS;
 
 /** Drop an oh-my-zsh part that sets nothing, so it compares equal to "absent". */
 export function normalizeModel(model: ShellBlockModel): ShellBlockModel {

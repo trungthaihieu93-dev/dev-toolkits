@@ -5,15 +5,33 @@ import {
   type CommandRunner,
 } from '../exec/command-runner';
 import type { Env } from '../system/environment';
-import { childPids, sessionPids, signalSession, ttyOf } from './process-tree';
+import {
+  childPids,
+  psTable,
+  sessionPids,
+  signalSession,
+  terminalPids,
+  ttyOf,
+} from './process-tree';
 
 /**
- * `script` runs this with `$SHELL -c`; the shell path travels in the
- * environment and is never interpolated into the command.
+ * `script` runs this with `$SHELL -c` (Linux) or `/bin/sh -c` (macOS); the
+ * shell path travels in the environment and is never interpolated into the
+ * command.
  */
 export const SCRIPT_COMMAND = 'exec "$TD_SHELL" -il';
 
-export function ptyArgv(): string[] {
+/** The platforms with a real pty (`script`); Windows uses `PipeSession`. */
+export type PtyPlatform = 'linux' | 'macos';
+
+/**
+ * Linux: util-linux `script` under `setpriv --pdeathsig HUP`.
+ * macOS: BSD `script -q /dev/null <command...>`, which has no `-c`.
+ */
+export function ptyArgv(platform: PtyPlatform = 'linux'): string[] {
+  if (platform === 'macos') {
+    return ['script', '-q', '/dev/null', '/bin/sh', '-c', SCRIPT_COMMAND];
+  }
   return [
     'setpriv',
     '--pdeathsig',
@@ -29,6 +47,7 @@ export function ptyArgv(): string[] {
 export const KILL_GRACE_MS = 2000;
 const READY_TIMEOUT_MS = 5000;
 const POLL_MS = 20;
+const MACOS_POLL_MS = 100;
 
 export const MAX_COLS = 1000;
 export const MAX_ROWS = 1000;
@@ -48,6 +67,22 @@ export interface PtySessionOptions {
   runner: CommandRunner;
   onData: (data: Buffer) => void;
   onExit: (code: number | null, signal: string | null) => void;
+  /** Defaults to Linux. */
+  platform?: PtyPlatform;
+}
+
+/** What PtyManager needs of a terminal session (pty or pipe). */
+export interface TerminalSession {
+  readonly ready: Promise<number>;
+  readonly shell: string;
+  /** Pid of the process td spawned (`script` or PowerShell). */
+  readonly pid: number | undefined;
+  readonly exited: boolean;
+  pause(): void;
+  resume(): void;
+  write(data: Uint8Array | string): void;
+  resize(cols: number, rows: number): Promise<void>;
+  close(): Promise<void>;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -64,9 +99,16 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  *   job.
  * - `close()` sends SIGHUP to every process of both sessions (background jobs
  *   included) and SIGKILL to whatever is left after `KILL_GRACE_MS`.
+ *
+ * On macOS (BSD `script -q /dev/null /bin/sh -c ...`) there is no `/proc`
+ * and no `setpriv`: the shell and its tty come from `ps`, resize runs
+ * `stty -f`, and `close()` signals `script`'s process group plus everything
+ * on the shell's tty. If td dies without its exit handlers, `script` sees
+ * its input pipe close and ends, which hangs up the shell.
  */
-export class PtySession {
+export class PtySession implements TerminalSession {
   private readonly child: ChildProcessWithoutNullStreams;
+  private readonly platform: PtyPlatform;
   private shellPid: number | null = null;
   private tty: string | null = null;
   private size: { cols: number; rows: number };
@@ -82,7 +124,8 @@ export class PtySession {
 
   constructor(private readonly opts: PtySessionOptions) {
     this.size = { cols: opts.cols, rows: opts.rows };
-    const [cmd, ...args] = ptyArgv();
+    this.platform = opts.platform ?? 'linux';
+    const [cmd, ...args] = ptyArgv(this.platform);
     this.child = spawn(cmd, args, {
       cwd: opts.cwd,
       env: {
@@ -145,22 +188,37 @@ export class PtySession {
     return this.exitedFlag;
   }
 
+  /** The shell `script` started and its tty, or null while it is not up. */
+  private async probeShell(
+    pid: number,
+  ): Promise<{ pid: number; tty: string } | null> {
+    if (this.platform === 'macos') {
+      const shell = (await psTable(this.opts.runner)).find(
+        (r) => r.ppid === pid && r.tty !== null,
+      );
+      return shell ? { pid: shell.pid, tty: shell.tty as string } : null;
+    }
+    for (const child of await childPids(pid)) {
+      const tty = await ttyOf(child);
+      if (tty) return { pid: child, tty };
+    }
+    return null;
+  }
+
   private async findShell(): Promise<number> {
     const deadline = Date.now() + READY_TIMEOUT_MS;
+    // `ps` is a process (and an activity entry) per poll on macOS.
+    const poll = this.platform === 'macos' ? MACOS_POLL_MS : POLL_MS;
     while (Date.now() < deadline && !this.exitedFlag && this.closing === null) {
       const pid = this.child.pid;
-      if (pid !== undefined) {
-        for (const child of await childPids(pid)) {
-          const tty = await ttyOf(child);
-          if (tty) {
-            this.shellPid = child;
-            this.tty = tty;
-            await this.applySize();
-            return child;
-          }
-        }
+      const found = pid === undefined ? null : await this.probeShell(pid);
+      if (found) {
+        this.shellPid = found.pid;
+        this.tty = found.tty;
+        await this.applySize();
+        return found.pid;
       }
-      await sleep(POLL_MS);
+      await sleep(poll);
     }
     throw new Error('the terminal shell did not start');
   }
@@ -226,7 +284,8 @@ export class PtySession {
       return;
     const argv = [
       'stty',
-      '-F',
+      // GNU stty names the device with -F, BSD stty with -f.
+      this.platform === 'macos' ? '-f' : '-F',
       this.tty,
       'cols',
       String(cols),
@@ -249,6 +308,54 @@ export class PtySession {
   }
 
   private async terminate(): Promise<void> {
+    if (this.platform === 'macos') {
+      await this.terminateByTty();
+    } else {
+      await this.terminateSessions();
+    }
+    if (!this.exitedFlag) {
+      try {
+        this.child.kill('SIGKILL');
+      } catch {
+        // Already gone.
+      }
+      await Promise.race([this.exitPromise, sleep(1000)]);
+    }
+  }
+
+  /** macOS: SIGHUP, then SIGKILL, to `script`'s group and the shell's tty. */
+  private async terminateByTty(): Promise<void> {
+    const scriptPid = this.child.pid;
+    if (scriptPid === undefined) return;
+    const left = async () => {
+      const rows = await psTable(this.opts.runner);
+      const own = rows.find((r) => r.pid === process.pid);
+      return terminalPids(rows, scriptPid, this.tty, {
+        pid: process.pid,
+        pgid: own?.pgid ?? null,
+      });
+    };
+    const signalAll = (pids: number[], signal: NodeJS.Signals) => {
+      for (const pid of pids) {
+        try {
+          process.kill(pid, signal);
+        } catch {
+          // Already gone.
+        }
+      }
+    };
+    signalAll(await left(), 'SIGHUP');
+    const deadline = Date.now() + KILL_GRACE_MS;
+    let remaining = await left();
+    while (remaining.length > 0 && Date.now() < deadline) {
+      await sleep(100);
+      remaining = await left();
+    }
+    signalAll(remaining, 'SIGKILL');
+  }
+
+  /** Linux: SIGHUP, then SIGKILL, to every process of both sessions. */
+  private async terminateSessions(): Promise<void> {
     const sessions = [this.shellPid, this.child.pid].filter(
       (s): s is number => typeof s === 'number',
     );
@@ -260,13 +367,5 @@ export class PtySession {
       await sleep(50);
     }
     for (const sid of sessions) await signalSession(sid, 'SIGKILL');
-    if (!this.exitedFlag) {
-      try {
-        this.child.kill('SIGKILL');
-      } catch {
-        // Already gone.
-      }
-      await Promise.race([this.exitPromise, sleep(1000)]);
-    }
   }
 }

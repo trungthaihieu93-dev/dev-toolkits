@@ -1,7 +1,14 @@
 import { connect, type Socket } from 'node:net';
+import { createActivityBus } from '../exec/activity-bus';
+import { ProcessCommandRunner } from '../exec/command-runner';
+import { processIdentity } from '../system/identity';
+import { currentPlatform } from '../system/platform';
 import { listen, type RunningServer } from './listen';
+import { peerOwnerProbe } from './peer-owner';
 
-const ownUid = process.getuid?.() ?? 0;
+const own = String(process.getuid?.() ?? 1000);
+/** Admits every connection as td's own user (for tests not about the check). */
+const same = async () => own;
 
 /** One raw HTTP/1.1 request; resolves with the response text ('' if dropped). */
 function rawGet(port: number): Promise<string> {
@@ -56,25 +63,44 @@ describe('listen peer check', () => {
     running = null;
   });
 
-  it('serves a connection from the same user, found in /proc/net/tcp', async () => {
+  it('serves a connection from the same user, found by the platform probe', async () => {
+    // The real check: /proc/net/tcp on Linux, lsof on macOS,
+    // Get-NetTCPConnection and the owner SID on Windows.
+    const platform = currentPlatform();
+    const runner = new ProcessCommandRunner(createActivityBus());
+    const me = await processIdentity(platform, runner);
     const handler = vi.fn(() => new Response('ok'));
-    running = await listen(handler, 0, { peer: { uid: ownUid } });
+    running = await listen(handler, 0, {
+      peer: { owner: me.owner, peerOwner: peerOwnerProbe(platform, runner) },
+    });
     const res = await fetch(`http://127.0.0.1:${running.port}/api/health`);
     expect(await res.text()).toBe('ok');
     expect(handler).toHaveBeenCalledOnce();
+  }, 60_000);
+
+  it('defaults to the Linux /proc check, which refuses everyone elsewhere', async () => {
+    const handler = vi.fn(() => new Response('ok'));
+    running = await listen(handler, 0, { peer: { owner: own } });
+    if (process.platform === 'linux') {
+      const res = await fetch(`http://127.0.0.1:${running.port}/api/health`);
+      expect(await res.text()).toBe('ok');
+    } else {
+      expect(await rawGet(running.port)).toBe('');
+      expect(handler).not.toHaveBeenCalled();
+    }
   });
 
   it('drops a connection from another uid before any request is read', async () => {
     const handler = vi.fn(() => new Response('ok'));
     const refused = vi.fn();
-    const peerUid = vi.fn(async () => ownUid + 1);
+    const peerOwner = vi.fn(async () => 'someone-else');
     running = await listen(handler, 0, {
-      peer: { uid: ownUid, peerUid, onRefused: refused },
+      peer: { owner: own, peerOwner, onRefused: refused },
     });
     expect(await rawGet(running.port)).toBe('');
     expect(handler).not.toHaveBeenCalled();
-    expect(refused).toHaveBeenCalledWith(ownUid + 1);
-    const [client, server] = peerUid.mock.calls[0] as unknown as [
+    expect(refused).toHaveBeenCalledWith('someone-else');
+    const [client, server] = peerOwner.mock.calls[0] as unknown as [
       { address: string; port: number },
       { address: string; port: number },
     ];
@@ -86,7 +112,7 @@ describe('listen peer check', () => {
   it('drops a connection whose owner cannot be found', async () => {
     const handler = vi.fn(() => new Response('ok'));
     running = await listen(handler, 0, {
-      peer: { uid: ownUid, peerUid: async () => null },
+      peer: { owner: own, peerOwner: async () => null },
     });
     expect(await rawGet(running.port)).toBe('');
     expect(handler).not.toHaveBeenCalled();
@@ -104,7 +130,7 @@ describe('listen shutdown', () => {
 
   it('close() drops an idle keep-alive connection and resolves', async () => {
     running = await listen(() => new Response('ok'), 0, {
-      peer: { uid: ownUid },
+      peer: { owner: own, peerOwner: same },
     });
     const client = rawClient(running.port);
     clients.push(client.socket);
@@ -129,7 +155,7 @@ describe('listen shutdown', () => {
           headers: { 'content-type': 'text/event-stream' },
         }),
       0,
-      { peer: { uid: ownUid } },
+      { peer: { owner: own, peerOwner: same } },
     );
     const client = rawClient(running.port);
     clients.push(client.socket);
@@ -143,19 +169,19 @@ describe('listen shutdown', () => {
 
   it('close() destroys a connection still in its peer check; the late answer serves nothing', async () => {
     const handler = vi.fn(() => new Response('ok'));
-    let answer: (uid: number) => void = () => undefined;
-    const peerUid = vi.fn(
-      () => new Promise<number>((resolve) => (answer = resolve)),
+    let answer: (owner: string) => void = () => undefined;
+    const peerOwner = vi.fn(
+      () => new Promise<string>((resolve) => (answer = resolve)),
     );
-    running = await listen(handler, 0, { peer: { uid: ownUid, peerUid } });
+    running = await listen(handler, 0, { peer: { owner: own, peerOwner } });
     const client = rawClient(running.port);
     clients.push(client.socket);
     await client.connected;
     client.socket.write(keepAliveGet(running.port));
-    await vi.waitFor(() => expect(peerUid).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(peerOwner).toHaveBeenCalledOnce());
 
     const closing = running.close();
-    answer(ownUid);
+    answer(own);
     expect(await within(closing, 1000)).toBeUndefined();
     expect(await within(client.closed, 1000)).toBeUndefined();
     expect(client.data()).toBe('');
@@ -169,7 +195,7 @@ describe('listen shutdown', () => {
     async () => {
       const handler = vi.fn(() => new Response('ok'));
       running = await listen(handler, 0, {
-        peer: { uid: ownUid },
+        peer: { owner: own, peerOwner: same },
         http: {
           headersTimeout: 200,
           requestTimeout: 200,

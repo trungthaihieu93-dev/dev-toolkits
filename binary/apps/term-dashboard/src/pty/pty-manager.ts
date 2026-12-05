@@ -1,13 +1,40 @@
 import {
   PTY_LIMITS,
-  type Availability,
   type PtyServerMessage,
+  type TdPlatform,
+  type TerminalInventory,
 } from '@dev-toolchain/term-config';
 import { errorMessage } from '../errors';
 import type { CommandRunner } from '../exec/command-runner';
 import { findExecutable, type Env } from '../system/environment';
 import { OutputFlow } from './output-flow';
-import { MAX_COLS, MAX_ROWS, PtySession } from './pty-session';
+import {
+  isPowerShellPath,
+  PIPE_TERMINAL_LIMITS,
+  PipeSession,
+} from './pipe-session';
+import {
+  MAX_COLS,
+  MAX_ROWS,
+  PtySession,
+  type TerminalSession,
+} from './pty-session';
+
+export type PtyAvailability = TerminalInventory['pty'];
+
+/** Programs the Terminal page needs on each pty platform. */
+const PTY_PROGRAMS: Record<'linux' | 'macos', { bin: string; from: string }[]> =
+  {
+    linux: [
+      { bin: 'script', from: 'util-linux' },
+      { bin: 'setpriv', from: 'util-linux' },
+    ],
+    macos: [
+      { bin: 'script', from: 'macOS' },
+      { bin: 'stty', from: 'macOS' },
+      { bin: 'ps', from: 'macOS' },
+    ],
+  };
 
 /** The transport side of one terminal connection (a WebSocket). */
 export interface PtySocket {
@@ -36,6 +63,8 @@ export interface PtyManagerDeps {
   home: string;
   /** Shell for new sessions (settings, then the login shell). */
   shell: () => Promise<string>;
+  /** Defaults to Linux. */
+  platform?: TdPlatform;
 }
 
 /** WebSocket close codes used by the terminal. */
@@ -71,24 +100,51 @@ export function parseResize(
 
 /** Owns every PTY session: limits, wiring to sockets, and shutdown. */
 export class PtyManager {
-  private readonly sessions = new Set<PtySession>();
+  private readonly sessions = new Set<TerminalSession>();
   private readonly sockets = new Set<PtySocket>();
   private shuttingDown = false;
   /** Connections between the limit check and their session existing. */
   private starting = 0;
+  private readonly platform: TdPlatform;
+  private listener: ((pids: number[]) => void) | null = null;
 
-  constructor(private readonly deps: PtyManagerDeps) {}
+  constructor(private readonly deps: PtyManagerDeps) {
+    this.platform = deps.platform ?? 'linux';
+  }
 
   get count(): number {
     return this.sessions.size;
   }
 
-  async availability(): Promise<Availability> {
-    for (const bin of ['script', 'setpriv']) {
+  /** Pids of the processes td spawned for the open terminals. */
+  get pids(): number[] {
+    return [...this.sessions]
+      .map((s) => s.pid)
+      .filter((p): p is number => typeof p === 'number');
+  }
+
+  /** Called with `pids` whenever a terminal starts or ends. */
+  onSessionsChanged(listener: (pids: number[]) => void): void {
+    this.listener = listener;
+  }
+
+  private changed(): void {
+    try {
+      this.listener?.(this.pids);
+    } catch {
+      // A failing listener must not break the terminal.
+    }
+  }
+
+  async availability(): Promise<PtyAvailability> {
+    if (this.platform === 'windows') {
+      return { available: true, limited: [...PIPE_TERMINAL_LIMITS] };
+    }
+    for (const { bin, from } of PTY_PROGRAMS[this.platform]) {
       if ((await findExecutable(bin, this.deps.env)) === null) {
         return {
           available: false,
-          reason: `the Terminal page needs util-linux \`${bin}\`, which is not installed`,
+          reason: `the Terminal page needs ${from} \`${bin}\`, which is not installed`,
         };
       }
     }
@@ -112,7 +168,7 @@ export class PtyManager {
       socket.close(code, message.slice(0, 120));
     };
 
-    let session: PtySession | null = null;
+    let session: TerminalSession | null = null;
     let flow: OutputFlow | null = null;
     let closed = false;
     const pending: (string | ArrayBuffer | Uint8Array)[] = [];
@@ -163,6 +219,12 @@ export class PtyManager {
       if ((await findExecutable(shell, this.deps.env)) === null) {
         return fail(WS_CLOSE.policy, `shell ${shell} is not executable`);
       }
+      if (this.platform === 'windows' && !isPowerShellPath(shell)) {
+        return fail(
+          WS_CLOSE.policy,
+          `the Windows terminal runs PowerShell (powershell.exe or pwsh.exe), not ${shell}`,
+        );
+      }
       if (closed) return;
       // closeAll() may have run while the checks above were awaited.
       if (this.shuttingDown) {
@@ -177,14 +239,12 @@ export class PtyManager {
           resume: () => s.resume(),
         });
       }
-      const s: PtySession = new PtySession({
+      const common = {
         shell,
         cwd: this.deps.home,
         env: this.deps.env,
-        cols: 80,
-        rows: 24,
         runner: this.deps.runner,
-        onData: (d) => {
+        onData: (d: Buffer) => {
           try {
             socket.send(d);
           } catch {
@@ -193,16 +253,30 @@ export class PtyManager {
           }
           flow?.sent();
         },
-        onExit: (code, signal) => {
+        onExit: (code: number | null, signal: string | null) => {
           flow?.dispose();
           this.sessions.delete(s);
+          this.changed();
           this.sockets.delete(socket);
           send({ type: 'exit', code, signal });
           socket.close(WS_CLOSE.normal, 'shell exited');
         },
-      });
+      };
+      const s: TerminalSession =
+        this.platform === 'windows'
+          ? new PipeSession(common)
+          : new PtySession({
+              ...common,
+              cols: 80,
+              rows: 24,
+              platform: this.platform,
+            });
       session = s;
       this.sessions.add(s);
+      void s.ready.then(
+        () => this.changed(),
+        () => undefined,
+      );
       for (const data of pending.splice(0)) handle(data);
     };
 
@@ -235,7 +309,10 @@ export class PtyManager {
         this.sockets.delete(socket);
         if (session) {
           const s = session;
-          void s.close().finally(() => this.sessions.delete(s));
+          void s.close().finally(() => {
+            this.sessions.delete(s);
+            this.changed();
+          });
         }
       },
     };
