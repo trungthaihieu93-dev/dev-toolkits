@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 const bundle = resolve(
   import.meta.dirname,
-  '../../../dist/apps/linux-toolchain/main.js',
+  '../../../dist/apps/dev-toolchain/main.js',
 );
 
 function cli(...args: string[]) {
@@ -20,11 +20,11 @@ function cli(...args: string[]) {
   return result;
 }
 
-describe('linux-toolchain bundle', () => {
+describe('dev-toolchain bundle', () => {
   beforeAll(() => {
     if (!existsSync(bundle)) {
       throw new Error(
-        `bundle not found at ${bundle}; run \`nx run linux-toolchain:e2e\` (it builds first)`,
+        `bundle not found at ${bundle}; run \`nx run dev-toolchain:e2e\` (it builds first)`,
       );
     }
   });

@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Fixes for common linux-toolchain problems - sudo prompts, PATH not updated, no TTY, non-apt systems, add-on warnings and re-runs.
+description: Fixes for common dev-toolchain problems - sudo prompts, PATH not updated, no TTY, non-apt systems, add-on warnings and re-runs.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -21,7 +21,7 @@ the run. If your user cannot use `sudo`, the first root step
 rights, or run the whole CLI as root for your user:
 
 ```sh title="Terminal"
-sudo npx linux-toolchain --only go --defaults --dry-run
+sudo npx dev-toolchain --only go --defaults --dry-run
 ```
 
 Under `sudo`, user-level tools install for the user who ran `sudo`. Remove
@@ -31,7 +31,7 @@ If this fails with `sudo: npx: command not found`, Node comes from your user's
 setup (for example nvm), which `sudo` does not see. Keep your `PATH`:
 
 ```sh title="Terminal"
-sudo env "PATH=$PATH" npx linux-toolchain --only go --defaults --dry-run
+sudo env "PATH=$PATH" npx dev-toolchain --only go --defaults --dry-run
 ```
 
 ## `no TTY for the menu; use --all or --only id,id`
@@ -40,7 +40,7 @@ The toolchain checklist needs an interactive terminal. In scripts, CI or a
 pipe, name the toolchains (exit code 2 otherwise):
 
 ```sh title="Terminal"
-npx linux-toolchain --only java,go --defaults --dry-run
+npx dev-toolchain --only java,go --defaults --dry-run
 ```
 
 Without a terminal the option prompts and the review are skipped too, so the
@@ -50,7 +50,7 @@ licenses when there is no terminal.
 ## Not Debian or Ubuntu
 
 - On a platform other than Linux, the CLI stops with
-  `linux-toolchain only runs on Linux (Debian/Ubuntu)` and exit code 1.
+  `dev-toolchain only runs on Linux (Debian/Ubuntu)` and exit code 1.
 - On a Linux system without apt, it warns
   `apt not found: components that need it will fail`, and each toolchain
   that needs apt fails with `<id> needs apt (Debian/Ubuntu): apt-get not found`.
@@ -61,7 +61,7 @@ These are usage errors (exit code 2). Check the ids, option keys and values
 with:
 
 ```sh title="Terminal"
-npx linux-toolchain list
+npx dev-toolchain list
 ```
 
 An `--opt` must target a selected toolchain (or one that your choices add,
@@ -75,7 +75,7 @@ fix the cause (often a network problem), then re-run that toolchain with the
 add-on, for example:
 
 ```sh title="Terminal"
-npx linux-toolchain --only go --opt go.addons=delve --defaults --dry-run
+npx dev-toolchain --only go --opt go.addons=delve --defaults --dry-run
 ```
 
 Remove `--dry-run` to install.
@@ -86,7 +86,7 @@ The Android SDK licenses must be accepted. Answer yes at the prompt, or pass
 `-y` (which also skips the review):
 
 ```sh title="Terminal"
-npx linux-toolchain --only android --defaults -y --dry-run
+npx dev-toolchain --only android --defaults -y --dry-run
 ```
 
 ## Running it again

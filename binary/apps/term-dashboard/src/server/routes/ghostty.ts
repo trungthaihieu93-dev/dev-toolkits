@@ -6,7 +6,7 @@ import {
   type GhosttySaveResult,
   type GhosttySchema,
   type NameList,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import {
   parseGhosttySaveRequest,
   type GhosttyService,

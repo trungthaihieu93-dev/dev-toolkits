@@ -1,4 +1,4 @@
-import { catalog } from '@linux-toolchain/toolchains';
+import { catalog } from '@dev-toolchain/toolchains';
 import { parseRunConfig, UsageError } from './options';
 
 const allIds = catalog.map((t) => t.id);

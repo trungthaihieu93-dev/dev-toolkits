@@ -8,7 +8,7 @@ import {
   type GSettingsRestoreResult,
   type SavePreview,
   type SaveResult,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import {
   EyeIcon,
   HistoryIcon,

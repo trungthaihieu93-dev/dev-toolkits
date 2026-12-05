@@ -1,4 +1,4 @@
-import type { PtyServerMessage } from '@linux-toolchain/term-config';
+import type { PtyServerMessage } from '@dev-toolchain/term-config';
 import { createActivityBus } from '../exec/activity-bus';
 import { ProcessCommandRunner } from '../exec/command-runner';
 import {

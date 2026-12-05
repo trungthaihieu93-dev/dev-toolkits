@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import { upgradeWebSocket } from '@hono/node-server';
 import type { WSContext } from 'hono/ws';
-import { API_PATHS } from '@linux-toolchain/term-config';
+import { API_PATHS } from '@dev-toolchain/term-config';
 import { errorMessage } from '../../errors';
 import {
   WS_CLOSE,

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import {
   emptyShellModel,
   type ShellBlockModel,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { HttpError } from '../errors';
 import { createActivityBus } from '../exec/activity-bus';
 import { ProcessCommandRunner } from '../exec/command-runner';

@@ -1,5 +1,5 @@
 import { Command, CommanderError } from 'commander';
-import type { TextSink } from '@linux-toolchain/core';
+import type { TextSink } from '@dev-toolchain/core';
 import pkg from '../../package.json' with { type: 'json' };
 import { EXIT, runInstall, type InstallDeps } from './install';
 import { listJson, listText } from './list';
@@ -70,7 +70,7 @@ export async function run(
   };
 
   const program = new Command()
-    .name('linux-toolchain')
+    .name('dev-toolchain')
     .description(pkg.description)
     .version(pkg.version, '-v, --version', 'print the CLI version')
     .exitOverride()
@@ -78,16 +78,16 @@ export async function run(
       writeOut: (s) => void deps.out.write(s),
       writeErr: (s) => void deps.err.write(s),
     })
-    .showHelpAfterError('(run linux-toolchain --help for usage)')
+    .showHelpAfterError('(run dev-toolchain --help for usage)')
     .addHelpText(
       'after',
       [
         '',
         'Examples:',
-        '  linux-toolchain                                   pick toolchains interactively',
-        '  linux-toolchain --only java,go --opt java.jdk=17,21 --opt java.addons=maven,gradle -y',
-        '  linux-toolchain --all --defaults --dry-run',
-        '  linux-toolchain list --json',
+        '  dev-toolchain                                   pick toolchains interactively',
+        '  dev-toolchain --only java,go --opt java.jdk=17,21 --opt java.addons=maven,gradle -y',
+        '  dev-toolchain --all --defaults --dry-run',
+        '  dev-toolchain list --json',
         '',
         'Exit codes: 0 success, 1 a toolchain failed, 2 usage error, 130 cancelled.',
       ].join('\n'),
@@ -122,7 +122,7 @@ export async function run(
     }
     if (error instanceof UsageError) {
       deps.logger.error(
-        `${error.message} (run linux-toolchain --help for usage)`,
+        `${error.message} (run dev-toolchain --help for usage)`,
       );
       return EXIT.usage;
     }

@@ -6,7 +6,7 @@
  * Every value goes through `shQuote`, so sourcing the block assigns exactly
  * the input text (no expansion, no command substitution).
  */
-import { shQuote } from '@linux-toolchain/core/shell';
+import { shQuote } from '@dev-toolchain/core/shell';
 import type {
   ManagedBlockName,
   ManagedBlockState,

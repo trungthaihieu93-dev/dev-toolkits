@@ -1,4 +1,4 @@
-import { addRcBlock } from '@linux-toolchain/core';
+import { addRcBlock } from '@dev-toolchain/core';
 import { choiceBool, choiceList, choiceString } from '../options';
 import type { Toolchain } from '../types';
 import { tryAddon } from './shared';

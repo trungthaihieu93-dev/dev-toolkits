@@ -24,7 +24,7 @@ import {
   type GVariantValue,
   type TerminalKind,
   type TerminalProfilesView,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import {
   badRequest,
   errorMessage,

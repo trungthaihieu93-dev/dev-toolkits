@@ -1,4 +1,4 @@
-import { API_PATHS } from '@linux-toolchain/term-config';
+import { API_PATHS } from '@dev-toolchain/term-config';
 import {
   ApiRequestError,
   createApiClient,

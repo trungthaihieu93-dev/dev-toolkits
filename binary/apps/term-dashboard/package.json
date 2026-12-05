@@ -1,5 +1,5 @@
 {
-  "name": "linux-term-dashboard",
+  "name": "dev-term-dashboard",
   "version": "0.1.0",
   "private": true,
   "description": "Local web dashboard for terminal (Ghostty, Ptyxis, GNOME Terminal) and shell (bash, zsh) configuration on Linux.",
@@ -21,8 +21,8 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/trungthaihieu93-dev/linux-toolkits.git",
-    "directory": "ubuntu/apps/term-dashboard"
+    "url": "git+https://github.com/trungthaihieu93-dev/dev-toolkits.git",
+    "directory": "binary/apps/term-dashboard"
   },
   "license": "MIT"
 }

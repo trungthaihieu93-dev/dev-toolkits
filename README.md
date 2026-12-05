@@ -1,9 +1,9 @@
 # toolkits
 
 Developer machine setup for Debian/Ubuntu. The main product is
-[`linux-toolchain`](./ubuntu/apps/linux-toolchain/README.md), an interactive
+[`dev-toolchain`](./binary/apps/dev-toolchain/README.md), an interactive
 installer for developer toolchains published to npm. The same workspace
-holds [`td`](./ubuntu/apps/term-dashboard/README.md) (`linux-term-dashboard`),
+holds [`td`](./binary/apps/term-dashboard/README.md) (`dev-term-dashboard`),
 a local web dashboard for terminal and shell configuration; it is not
 published yet.
 
@@ -37,19 +37,20 @@ has the step-by-step version.
 ### Run
 
 ```sh
-npx linux-toolchain            # or: bunx linux-toolchain
-npx linux-toolchain list       # show toolchains, options and add-ons
-npx linux-toolchain --only go,cpp --defaults --dry-run
+npx dev-toolchain            # or: bunx dev-toolchain
+npx dev-toolchain list       # show toolchains, options and add-ons
+npx dev-toolchain --only go,cpp --defaults --dry-run
 ```
 
 The [documentation site](https://linux-toolkits-docs.pages.dev) covers usage, how it works and every toolchain;
-the [CLI README](./ubuntu/apps/linux-toolchain/README.md) is the short version.
+the [CLI README](./binary/apps/dev-toolchain/README.md) is the short version.
 
 ## Repository layout
 
 | Path                                                   | Contents                                                                             |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| [`ubuntu/`](./ubuntu/README.md)                        | Nx workspace: the CLI apps, their libraries and the original `install-toolchains.sh` |
+| [`binary/`](./binary/README.md)                        | Nx workspace: the CLI apps and their libraries                                       |
+| [`linux/`](./linux/README.md)                          | The original `install-toolchains.sh`, kept as the reference                          |
 | [`website/`](./website/README.md)                      | Documentation site (Astro + Starlight), deployed to Cloudflare Pages                 |
 | `.github/workflows/`                                   | CI, the docs build and deploy, and the npm publish workflow                          |
 | [`AGENTS.md`](./AGENTS.md), [`CLAUDE.md`](./CLAUDE.md) | Guide for AI agents and contributors; `CLAUDE.md` imports `AGENTS.md`                |
@@ -58,7 +59,7 @@ the [CLI README](./ubuntu/apps/linux-toolchain/README.md) is the short version.
 ## Development
 
 ```sh
-cd ubuntu
+cd binary
 bun install
 bun run lint && bun run test && bun run build
 bun run dev -- list                # run the CLI from TypeScript source

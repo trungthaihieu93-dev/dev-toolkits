@@ -1,4 +1,4 @@
-import { aptInstall, arch, osRelease, shQuote } from '@linux-toolchain/core';
+import { aptInstall, arch, osRelease, shQuote } from '@dev-toolchain/core';
 import { installGithubBinary, latestRelease } from '../github-release';
 import { choiceBool, choiceList } from '../options';
 import type { InstallContext, Toolchain } from '../types';

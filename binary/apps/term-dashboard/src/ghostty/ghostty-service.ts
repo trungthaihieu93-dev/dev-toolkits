@@ -23,7 +23,7 @@ import {
   type GhosttySaveResult,
   type GhosttySchema,
   type NameList,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { badRequest, unavailable } from '../errors';
 import {
   failureText,

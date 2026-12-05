@@ -153,7 +153,7 @@ describe('resolveContext', () => {
 
 describe('getentPasswd', () => {
   it('returns undefined for an unknown user', () => {
-    expect(getentPasswd('no-such-user-linux-toolchain-test')).toBeUndefined();
+    expect(getentPasswd('no-such-user-dev-toolchain-test')).toBeUndefined();
   });
 });
 

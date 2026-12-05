@@ -1,5 +1,5 @@
 /**
- * Pure rendering of the linux-toolchain catalog (`list --json`) into the docs
+ * Pure rendering of the dev-toolchain catalog (`list --json`) into the docs
  * reference: one Markdown page per toolchain plus the JSON data file read by
  * the reference index. No I/O here; scripts/gen-toolchains.ts does the I/O.
  */
@@ -52,10 +52,10 @@ export const DATA_FILE = 'src/data/toolchains.json';
  * 404. Point it at the installer source in the catalog instead.
  */
 export const SOURCE_EDIT_BASE =
-	'https://github.com/trungthaihieu93-dev/linux-toolkits/edit/main/ubuntu/libs/toolchains/src/toolchains/';
+	'https://github.com/trungthaihieu93-dev/dev-toolkits/edit/master/binary/libs/toolchains/src/toolchains/';
 
 export const GENERATED_NOTE =
-	'Generated from the linux-toolchain catalog by scripts/gen-toolchains.ts — do not edit.';
+	'Generated from the dev-toolchain catalog by scripts/gen-toolchains.ts — do not edit.';
 
 const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 const REFERENCE_URL = '/ubuntu/toolchains/';
@@ -287,7 +287,7 @@ function renderPage(entry: ToolchainEntry, order: number): string {
 		'---',
 		`# ${GENERATED_NOTE}`,
 		`title: ${yamlString(entry.label)}`,
-		`description: ${yamlString(`linux-toolchain reference for ${id}: ${entry.description}`)}`,
+		`description: ${yamlString(`dev-toolchain reference for ${id}: ${entry.description}`)}`,
 		`editUrl: ${yamlString(`${SOURCE_EDIT_BASE}${id}.ts`)}`,
 		'sidebar:',
 		`  order: ${order}`,
@@ -300,7 +300,7 @@ function renderPage(entry: ToolchainEntry, order: number): string {
 		'Preview the install with the default options. This prints every script it would run and changes nothing:',
 		'',
 		'```sh title="Terminal"',
-		`npx linux-toolchain --only ${shellArg(id)} --defaults --dry-run`,
+		`npx dev-toolchain --only ${shellArg(id)} --defaults --dry-run`,
 		'```',
 		'',
 	];
@@ -311,13 +311,13 @@ function renderPage(entry: ToolchainEntry, order: number): string {
 			'Set an option with `--opt` instead of its default:',
 			'',
 			'```sh title="Terminal"',
-			`npx linux-toolchain --only ${shellArg(id)} --opt ${shellArg(opt)} --defaults --dry-run`,
+			`npx dev-toolchain --only ${shellArg(id)} --opt ${shellArg(opt)} --defaults --dry-run`,
 			'```',
 			'',
 		);
 	}
 	lines.push(
-		'Remove `--dry-run` to install for real. Without `--defaults`, the options below are asked interactively. `bunx linux-toolchain` takes the same arguments.',
+		'Remove `--dry-run` to install for real. Without `--defaults`, the options below are asked interactively. `bunx dev-toolchain` takes the same arguments.',
 		'',
 		'## Options',
 		'',
@@ -377,7 +377,7 @@ function renderPage(entry: ToolchainEntry, order: number): string {
 	lines.push(
 		'---',
 		'',
-		`Back to the [toolchain reference](${REFERENCE_URL}). Run \`npx linux-toolchain list\` to print the catalog of the version you have.`,
+		`Back to the [toolchain reference](${REFERENCE_URL}). Run \`npx dev-toolchain list\` to print the catalog of the version you have.`,
 		'',
 	);
 	return lines.join('\n');

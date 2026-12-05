@@ -1,23 +1,23 @@
 ---
 title: Usage
-description: The linux-toolchain interactive flow, every install flag, the list command and the exit codes.
+description: The dev-toolchain interactive flow, every install flag, the list command and the exit codes.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-```text title="linux-toolchain --help (summary)"
-linux-toolchain [install] [ids...]    install toolchains (the default command)
-linux-toolchain list [--json]         list toolchain ids, options and add-ons
-linux-toolchain --version | --help
+```text title="dev-toolchain --help (summary)"
+dev-toolchain [install] [ids...]    install toolchains (the default command)
+dev-toolchain list [--json]         list toolchain ids, options and add-ons
+dev-toolchain --version | --help
 ```
 
-`install` is the default command, so `npx linux-toolchain java` and
-`npx linux-toolchain install java` are the same. Every example on this page
-uses `npx`; `bunx linux-toolchain` takes the same arguments.
+`install` is the default command, so `npx dev-toolchain java` and
+`npx dev-toolchain install java` are the same. Every example on this page
+uses `npx`; `bunx dev-toolchain` takes the same arguments.
 
 ## Interactive flow
 
-Run `npx linux-toolchain` in a terminal and it asks, in order:
+Run `npx dev-toolchain` in a terminal and it asks, in order:
 
 <Steps>
 
@@ -73,7 +73,7 @@ Run `npx linux-toolchain` in a terminal and it asks, in order:
 
 `--opt` takes `<id>.<key>=<value>`. The keys, choices and defaults of every
 toolchain are in the [toolchain reference](/ubuntu/toolchains/) and in
-`npx linux-toolchain list`.
+`npx dev-toolchain list`.
 
 - **select** options take one value: `--opt rust.toolchain=nightly`.
 - **multi** options take a comma list: `--opt java.jdk=17,21`. An empty
@@ -91,47 +91,47 @@ All of these are dry runs. Remove `--dry-run` to install.
 
 ```sh title="Terminal"
 # Java 17 + 21 with Maven and Gradle, plus Go with its default add-ons.
-npx linux-toolchain --only java,go --opt java.jdk=17,21 --opt java.addons=maven,gradle --dry-run
+npx dev-toolchain --only java,go --opt java.jdk=17,21 --opt java.addons=maven,gradle --dry-run
 
 # The same selection with positional ids, accepting every default.
-npx linux-toolchain java go --defaults --dry-run
+npx dev-toolchain java go --defaults --dry-run
 
 # Rust nightly without add-ons; other Rust options keep their defaults.
-npx linux-toolchain --only rust --opt rust.toolchain=nightly --opt rust.addons= --defaults --dry-run
+npx dev-toolchain --only rust --opt rust.toolchain=nightly --opt rust.addons= --defaults --dry-run
 
 # Python without the add-ons, Docker without the docker group.
-npx linux-toolchain --only python,docker --opt python.addons= --opt docker.group=false --defaults --dry-run
+npx dev-toolchain --only python,docker --opt python.addons= --opt docker.group=false --defaults --dry-run
 
 # Every toolchain with its defaults. -y accepts the Android SDK licenses
 # (otherwise you are asked) and skips the review.
-npx linux-toolchain --all --defaults -y --dry-run
+npx dev-toolchain --all --defaults -y --dry-run
 ```
 
 <Aside type="caution" title="Installing without prompts">
 	`-y` skips the review and the option prompts, and accepts the Android SDK
 	licenses. Combined with ids, it installs with no questions at all, for
-	example `npx linux-toolchain --only go -y`. That command **installs**;
+	example `npx dev-toolchain --only go -y`. That command **installs**;
 	preview it with `--dry-run` first.
 </Aside>
 
 ### Running as root
 
 Run the CLI as your normal user; it uses `sudo` only for the steps that need
-it. `sudo npx linux-toolchain` also works: user-level tools then install for
+it. `sudo npx dev-toolchain` also works: user-level tools then install for
 the user who ran `sudo` (`SUDO_USER`), or for `--user <name>`.
 
 `--user` is rejected when you are not root, except with `--dry-run`, where it
 only prints the scripts for that user:
 
 ```sh title="Terminal"
-npx linux-toolchain --only go --defaults --user "$(id -un)" --dry-run
+npx dev-toolchain --only go --defaults --user "$(id -un)" --dry-run
 ```
 
 ## Listing the catalog
 
 ```sh title="Terminal"
-npx linux-toolchain list          # ids, labels, descriptions and --opt keys with defaults
-npx linux-toolchain list --json   # the same catalog as JSON
+npx dev-toolchain list          # ids, labels, descriptions and --opt keys with defaults
+npx dev-toolchain list --json   # the same catalog as JSON
 ```
 
 `list --json` prints an array of toolchains in install order. Each entry has

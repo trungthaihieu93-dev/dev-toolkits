@@ -1,4 +1,4 @@
-# Local agent state (workspace build output is ignored in ubuntu/.gitignore)
+# Local agent state (workspace build output is ignored in binary/.gitignore)
 .claude/worktrees
 .claude/settings.local.json
 .claude/agent-memory

@@ -1,4 +1,4 @@
-import type { ThemeMode } from '@linux-toolchain/term-config';
+import type { ThemeMode } from '@dev-toolchain/term-config';
 
 /**
  * Monaco takes colours as `#rrggbb` / `#rrggbbaa`, while the tokens in

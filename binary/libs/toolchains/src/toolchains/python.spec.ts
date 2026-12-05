@@ -4,7 +4,7 @@ import {
   rootScript,
   userScript,
   type Logger,
-} from '@linux-toolchain/core';
+} from '@dev-toolchain/core';
 import { createInstallContext } from '../install-context';
 import { defaultsFor, mergeChoices } from '../options';
 import type { Choices } from '../types';

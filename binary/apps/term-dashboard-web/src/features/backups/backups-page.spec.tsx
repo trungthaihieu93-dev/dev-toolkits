@@ -5,7 +5,7 @@ import {
   type BackupsView,
   type GSettingsRestoreResult,
   type SavePreview,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import {
   cleanup,
   fireEvent,

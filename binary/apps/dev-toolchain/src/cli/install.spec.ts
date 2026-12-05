@@ -3,8 +3,8 @@ import {
   ContextUsageError,
   DryRunRunner,
   RecordingRunner,
-} from '@linux-toolchain/core';
-import type { Toolchain } from '@linux-toolchain/toolchains';
+} from '@dev-toolchain/core';
+import type { Toolchain } from '@dev-toolchain/toolchains';
 import { spyCatalog, testCtx, testDeps } from '../testing/helpers';
 import { RELOGIN_NOTE } from './execute';
 import { BUN_TOOLS_NEEDS_BUN, NO_TTY_MESSAGE, runInstall } from './install';

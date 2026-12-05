@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
-import type { Settings, SettingsUpdate } from '@linux-toolchain/term-config';
+import type { Settings, SettingsUpdate } from '@dev-toolchain/term-config';
 import { DEFAULT_PORT } from '../cli/program';
 import { badRequest } from '../errors';
 

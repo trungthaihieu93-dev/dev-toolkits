@@ -2,7 +2,7 @@
 import type {
   GSettingsKeyView,
   GSettingsSchemaView,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import {
   act,
   cleanup,

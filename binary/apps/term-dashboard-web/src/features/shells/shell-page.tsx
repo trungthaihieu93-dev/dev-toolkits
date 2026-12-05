@@ -11,7 +11,7 @@ import {
   type ShellBlockModel,
   type ShellFileView,
   type ShellName,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useInventory } from '../../app/shell-data';

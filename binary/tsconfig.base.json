@@ -13,10 +13,10 @@
     "skipDefaultLibCheck": true,
     "strict": false,
     "paths": {
-      "@linux-toolchain/core": ["./libs/core/src/index.ts"],
-      "@linux-toolchain/core/shell": ["./libs/core/src/shell.ts"],
-      "@linux-toolchain/term-config": ["./libs/term-config/src/index.ts"],
-      "@linux-toolchain/toolchains": ["./libs/toolchains/src/index.ts"]
+      "@dev-toolchain/core": ["./libs/core/src/index.ts"],
+      "@dev-toolchain/core/shell": ["./libs/core/src/shell.ts"],
+      "@dev-toolchain/term-config": ["./libs/term-config/src/index.ts"],
+      "@dev-toolchain/toolchains": ["./libs/toolchains/src/index.ts"]
     },
     "resolveJsonModule": true
   },

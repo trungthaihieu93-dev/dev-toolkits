@@ -1,4 +1,4 @@
-import { aptInstall, shQuote } from '@linux-toolchain/core';
+import { aptInstall, shQuote } from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../options';
 import type { Toolchain } from '../types';
 import { hasAptProbe, tryAddon } from './shared';

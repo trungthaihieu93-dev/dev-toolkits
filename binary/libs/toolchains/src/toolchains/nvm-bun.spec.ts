@@ -1,9 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import {
-  RecordingRunner,
-  userScript,
-  type Logger,
-} from '@linux-toolchain/core';
+import { RecordingRunner, userScript, type Logger } from '@dev-toolchain/core';
 import { createInstallContext } from '../install-context';
 import { defaultsFor, mergeChoices } from '../options';
 import type { Choices } from '../types';

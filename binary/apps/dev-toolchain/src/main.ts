@@ -5,8 +5,8 @@ import {
   logger,
   ProcessRunner,
   resolveContext,
-} from '@linux-toolchain/core';
-import { catalog } from '@linux-toolchain/toolchains';
+} from '@dev-toolchain/core';
+import { catalog } from '@dev-toolchain/toolchains';
 import { run } from './cli/program';
 import { inquirerPrompts } from './cli/prompts';
 

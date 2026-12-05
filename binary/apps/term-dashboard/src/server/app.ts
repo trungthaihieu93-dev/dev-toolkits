@@ -1,6 +1,6 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import type { ApiError } from '@linux-toolchain/term-config';
+import type { ApiError } from '@dev-toolchain/term-config';
 import { HttpError } from '../errors';
 import { createGuard, type AccessPolicy } from './guard';
 import { activityRoutes } from './routes/activity';

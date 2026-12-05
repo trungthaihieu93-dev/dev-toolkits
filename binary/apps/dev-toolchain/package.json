@@ -1,10 +1,11 @@
 {
-  "name": "linux-toolchain",
+  "name": "dev-toolchain",
   "version": "0.1.1",
+  "private": true,
   "description": "Interactive installer for common developer toolchains on Debian/Ubuntu Linux.",
   "type": "module",
   "bin": {
-    "linux-toolchain": "main.js"
+    "dev-toolchain": "main.js"
   },
   "files": [
     "main.js",
@@ -20,8 +21,8 @@
   "homepage": "https://linux-toolkits-docs.pages.dev",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/trungthaihieu93-dev/linux-toolkits.git",
-    "directory": "ubuntu/apps/linux-toolchain"
+    "url": "git+https://github.com/trungthaihieu93-dev/dev-toolkits.git",
+    "directory": "binary/apps/dev-toolchain"
   },
   "publishConfig": {
     "access": "public"

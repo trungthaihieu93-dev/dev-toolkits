@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ThemeMode } from '@linux-toolchain/term-config';
+import type { ThemeMode } from '@dev-toolchain/term-config';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { TooltipProvider } from '../../components/ui/tooltip';
 import {

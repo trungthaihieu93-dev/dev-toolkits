@@ -1,4 +1,4 @@
-# linux-toolchain
+# dev-toolchain
 
 Interactive installer for common developer toolchains on Debian/Ubuntu Linux.
 It is a TypeScript port of `install-toolchains.sh`. You pick toolchains,
@@ -6,9 +6,9 @@ then each one's sub-options and add-ons, review the plan, and the installers
 run one after another.
 
 ```sh
-npx linux-toolchain            # interactive
-bunx linux-toolchain           # same, with bun
-npx linux-toolchain --help
+npx dev-toolchain            # interactive
+bunx dev-toolchain           # same, with bun
+npx dev-toolchain --help
 ```
 
 Requires Linux with apt (Debian, Ubuntu and derivatives) and Node.js 22.13 or
@@ -44,7 +44,7 @@ Other Node.js install methods: <https://nodejs.org/en/download>. Step by step:
 ## Usage
 
 ```text
-linux-toolchain [install] [ids...]    install toolchains (default command)
+dev-toolchain [install] [ids...]    install toolchains (default command)
   --all                 select every toolchain
   --only <ids>          comma-separated ids, same as the positional [ids...]
   --opt <key=value>     set a sub-option, repeatable: --opt java.jdk=17,21
@@ -52,24 +52,24 @@ linux-toolchain [install] [ids...]    install toolchains (default command)
   --user <name>         target user (only when running as root)
   -y, --yes             skip confirmations, including the Android SDK licenses
   --dry-run             print the root/user scripts that would run; change nothing
-linux-toolchain list [--json]         ids, labels, options and add-ons
-linux-toolchain --version | --help
+dev-toolchain list [--json]         ids, labels, options and add-ons
+dev-toolchain --version | --help
 ```
 
 ### Examples
 
 ```sh
 # Interactive: pick toolchains, then each one's options and add-ons.
-npx linux-toolchain
+npx dev-toolchain
 
 # Java 17 + 21 with Maven and Gradle, plus Go with its default add-ons. No prompts.
-npx linux-toolchain --only java,go --opt java.jdk=17,21 --opt java.addons=maven,gradle -y
+npx dev-toolchain --only java,go --opt java.jdk=17,21 --opt java.addons=maven,gradle -y
 
 # Show every script the full install would run, without changing anything.
-npx linux-toolchain --all --defaults --dry-run
+npx dev-toolchain --all --defaults --dry-run
 
 # Machine-readable catalog (option keys, choices, defaults).
-npx linux-toolchain list --json
+npx dev-toolchain list --json
 ```
 
 ### What is asked, and when
@@ -109,7 +109,7 @@ Code, ...) install into your home directory. System steps (apt, `/usr/local`,
 `/opt`, `/etc/profile.d`) go through `sudo`, which prompts once and is kept
 fresh for the rest of the run. The CLI never reads or stores your password.
 
-`sudo npx linux-toolchain` also works. Running as root, it installs user-level
+`sudo npx dev-toolchain` also works. Running as root, it installs user-level
 tools for the invoking sudo user (`SUDO_USER`), or for `--user NAME`, through
 `runuser`. `--user` is rejected when not running as root, except with
 `--dry-run`, which only prints the scripts for that user.
@@ -139,19 +139,19 @@ values are the defaults.
 | `docker`    | docker-ce, buildx, compose from Docker's apt repo                      | `group`: **true** (add the user to the docker group) · `addons`: **lazydocker**, dive, hadolint                                                          |
 | `claude`    | Claude Code CLI, native installer                                      | none                                                                                                                                                     |
 
-`npx linux-toolchain list` prints the same catalog from the installed version.
+`npx dev-toolchain list` prints the same catalog from the installed version.
 
 ## Migrating from install-toolchains.sh
 
 The ids are the same, and so are the base packages, the per-toolchain
 isolation, the summary and the final note.
 
-| `install-toolchains.sh`        | `linux-toolchain`                                                         |
+| `install-toolchains.sh`        | `dev-toolchain`                                                           |
 | ------------------------------ | ------------------------------------------------------------------------- |
-| `sudo ./install-toolchains.sh` | `npx linux-toolchain` (no sudo needed; prompts once when required)        |
+| `sudo ./install-toolchains.sh` | `npx dev-toolchain` (no sudo needed; prompts once when required)          |
 | `--all`                        | `--all` (add `--defaults` for the script's fixed choices without prompts) |
-| `--only id,id`                 | `--only id,id` or `linux-toolchain id id`                                 |
-| `--user NAME`                  | `--user NAME` (only as root, e.g. `sudo npx linux-toolchain --user NAME`) |
+| `--only id,id`                 | `--only id,id` or `dev-toolchain id id`                                   |
+| `--user NAME`                  | `--user NAME` (only as root, e.g. `sudo npx dev-toolchain --user NAME`)   |
 | `-y`                           | `-y` / `--yes`                                                            |
 | `--list`                       | `list` (or `list --json`)                                                 |
 | `-h`                           | `-h` / `--help`                                                           |

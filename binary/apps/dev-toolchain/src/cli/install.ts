@@ -5,14 +5,14 @@ import {
   type Logger,
   type Runner,
   type TextSink,
-} from '@linux-toolchain/core';
+} from '@dev-toolchain/core';
 import {
   createInstallContext,
   resolveSelection,
   type Choices,
   type InstallContextInit,
   type Toolchain,
-} from '@linux-toolchain/toolchains';
+} from '@dev-toolchain/toolchains';
 import {
   executePlan,
   errorMessage,
@@ -190,7 +190,7 @@ async function runSelected(
     deps.catalog,
   );
   if (invalid) {
-    logger.error(`${invalid} (run linux-toolchain --help for usage)`);
+    logger.error(`${invalid} (run dev-toolchain --help for usage)`);
     return EXIT.usage;
   }
 
@@ -256,7 +256,7 @@ export async function runInstall(
   const { logger } = deps;
   if (deps.platform !== 'linux') {
     logger.error(
-      `linux-toolchain only runs on Linux (Debian/Ubuntu); this is ${deps.platform}`,
+      `dev-toolchain only runs on Linux (Debian/Ubuntu); this is ${deps.platform}`,
     );
     return EXIT.failed;
   }

@@ -3,7 +3,7 @@ import {
   API_PATHS,
   type ShellFileView,
   type TerminalInventory,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import {
   act,
   cleanup,

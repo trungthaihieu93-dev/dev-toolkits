@@ -12,7 +12,7 @@ import {
   type ShellBlockModel,
   type ShellFileView,
   type ShellName,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { badRequest } from '../errors';
 import type { FileStore } from '../files/file-store';
 import { previewWrite } from '../files/preview';

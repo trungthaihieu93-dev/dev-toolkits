@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import WebSocket from 'ws';
-import type { PtyServerMessage } from '@linux-toolchain/term-config';
+import type { PtyServerMessage } from '@dev-toolchain/term-config';
 import { until } from './sandbox';
 
 /** Make td's Terminal page use /bin/sh in the sandbox (no zsh first-run menu). */

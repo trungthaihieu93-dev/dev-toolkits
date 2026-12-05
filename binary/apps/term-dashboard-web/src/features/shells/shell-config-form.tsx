@@ -4,7 +4,7 @@ import type {
   ShellBlockModel,
   ShellFileView,
   ShellHistory,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { FileCodeIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '../../components/ui/button';

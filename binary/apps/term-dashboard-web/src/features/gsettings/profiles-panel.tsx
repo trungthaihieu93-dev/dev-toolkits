@@ -6,7 +6,7 @@ import {
   type TerminalKind,
   type TerminalProfileSummary,
   type TerminalProfilesView,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import {
   CopyIcon,
   PencilIcon,

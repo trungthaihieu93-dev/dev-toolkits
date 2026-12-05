@@ -9,7 +9,7 @@
  *
  * Duplicate or unclosed markers are errors; nothing here guesses.
  */
-import { rcBlockEnd, rcBlockStart } from '@linux-toolchain/core/shell';
+import { rcBlockEnd, rcBlockStart } from '@dev-toolchain/core/shell';
 import type { ManagedBlockName } from '../api';
 
 export const MAIN_BLOCK: ManagedBlockName = 'term-dashboard';

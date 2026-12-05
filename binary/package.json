@@ -1,9 +1,9 @@
 {
-  "name": "@linux-toolchain/source",
+  "name": "@dev-toolchain/source",
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
-    "dev": "bun apps/linux-toolchain/src/main.ts",
+    "dev": "bun apps/dev-toolchain/src/main.ts",
     "dev:td": "bun --bun nx run-many -t serve -p term-dashboard term-dashboard-web --parallel=2",
     "link:td": "bun --bun nx build term-dashboard && cd dist/apps/term-dashboard && bun link",
     "unlink:td": "cd dist/apps/term-dashboard && bun unlink",

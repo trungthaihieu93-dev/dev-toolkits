@@ -1,7 +1,7 @@
 import type {
   GhosttyConfigView,
   GhosttySchema,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import {
   docSummary,
   ghosttyFields,

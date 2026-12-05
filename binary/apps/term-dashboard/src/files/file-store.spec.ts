@@ -11,7 +11,7 @@ import {
 } from 'node:fs/promises';
 import { chmodSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FileId } from '@linux-toolchain/term-config';
+import type { FileId } from '@dev-toolchain/term-config';
 import { HttpError } from '../errors';
 import { createActivityBus } from '../exec/activity-bus';
 import {

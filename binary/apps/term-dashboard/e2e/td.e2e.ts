@@ -15,7 +15,7 @@ import type {
   ShellFileView,
   ShellName,
   TerminalInventory,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { readPeerUid } from '../src/server/peer-uid';
 import {
   exchangeCode,

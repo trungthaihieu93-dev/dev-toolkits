@@ -11,7 +11,7 @@ import {
   type ShellInfo,
   type ShellName,
   type TerminalInventory,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { compareBackupTimestamps } from '../../files/file-store';
 import { GHOSTTY_FILES } from '../../ghostty/ghostty-service';
 import { configFileOf } from '../../shell/shell-service';

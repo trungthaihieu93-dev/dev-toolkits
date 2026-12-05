@@ -9,7 +9,7 @@ import {
   type WebSocketServerLike,
 } from '@hono/node-server';
 import { WebSocketServer } from 'ws';
-import { PTY_LIMITS, PTY_SUBPROTOCOL } from '@linux-toolchain/term-config';
+import { PTY_LIMITS, PTY_SUBPROTOCOL } from '@dev-toolchain/term-config';
 import { isPeerAllowed, readPeerUid, type Endpoint } from './peer-uid';
 
 /** The only interface td ever binds. */

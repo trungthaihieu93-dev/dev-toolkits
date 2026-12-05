@@ -8,7 +8,7 @@ import {
   type GhosttySaveResult,
   type GhosttySchema,
   type NameList,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { InfoIcon, RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useInventory } from '../../app/shell-data';

@@ -30,7 +30,7 @@ import {
   type ConfigFileRef,
   type FileId,
   type SaveResult,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import {
   badRequest,
   checkFailed,

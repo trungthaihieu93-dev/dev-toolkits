@@ -7,7 +7,7 @@ import {
   type FileId,
   type ShellName,
   type TerminalKind,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { badRequest } from '../../errors';
 
 /** The JSON body as `unknown`; 400 when it is not JSON. */

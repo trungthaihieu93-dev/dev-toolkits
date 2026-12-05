@@ -1,4 +1,4 @@
-import type { ActivityEvent } from '@linux-toolchain/term-config';
+import type { ActivityEvent } from '@dev-toolchain/term-config';
 import { ActivityStore, connectActivity, quoteArgv } from './activity';
 
 const started = (id: string, argv = ['echo', id]): ActivityEvent => ({

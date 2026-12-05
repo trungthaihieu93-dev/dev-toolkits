@@ -1,4 +1,4 @@
-import type { GSettingsRestoreResult } from '@linux-toolchain/term-config';
+import type { GSettingsRestoreResult } from '@dev-toolchain/term-config';
 
 /**
  * Toast text for a gsettings restore: what was restored and, when td took

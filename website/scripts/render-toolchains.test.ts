@@ -98,7 +98,7 @@ describe('renderToolchains', () => {
 			'---',
 			`# ${GENERATED_NOTE}`,
 			'title: "Beta"',
-			'description: "linux-toolchain reference for beta: beta runtime"',
+			'description: "dev-toolchain reference for beta: beta runtime"',
 			`editUrl: "${SOURCE_EDIT_BASE}beta.ts"`,
 			'sidebar:',
 			'  order: 1',
@@ -115,8 +115,8 @@ describe('renderToolchains', () => {
 
 	test('install examples always include --dry-run', () => {
 		const lines = page('alpha');
-		expect(lines).toContain('npx linux-toolchain --only alpha --defaults --dry-run');
-		expect(lines).toContain('npx linux-toolchain --only alpha --opt alpha.channel=edge --defaults --dry-run');
+		expect(lines).toContain('npx dev-toolchain --only alpha --defaults --dry-run');
+		expect(lines).toContain('npx dev-toolchain --only alpha --opt alpha.channel=edge --defaults --dry-run');
 		const commands = lines.filter((l) => l.startsWith('npx '));
 		expect(commands.every((l) => l.endsWith('--dry-run'))).toBe(true);
 	});

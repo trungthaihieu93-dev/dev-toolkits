@@ -5,7 +5,7 @@ import {
   type GhosttySaveResult,
   type GhosttySchema,
   type TerminalInventory,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import {
   cleanup,
   fireEvent,

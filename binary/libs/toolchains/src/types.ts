@@ -1,4 +1,4 @@
-import type { Context, Logger, Runner } from '@linux-toolchain/core';
+import type { Context, Logger, Runner } from '@dev-toolchain/core';
 
 /** One selectable value of a select/multi option. */
 export interface Choice {

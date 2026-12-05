@@ -4,7 +4,7 @@ import type {
   GhosttySaveResult,
   GhosttySchema,
   GhosttySchemaKey,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import type { FieldDescriptor, FieldValue } from '../schema-form/types';
 
 /** Section of a key: its first dash-separated word (`font-size` → Font). */

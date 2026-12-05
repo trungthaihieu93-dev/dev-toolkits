@@ -16,8 +16,8 @@ export default defineConfig({
   resolve: {
     alias: {
       // Exact matches only, so the core barrel (Node-only) never resolves here.
-      '@linux-toolchain/core/shell': fromRoot('libs/core/src/shell.ts'),
-      '@linux-toolchain/term-config': fromRoot('libs/term-config/src/index.ts'),
+      '@dev-toolchain/core/shell': fromRoot('libs/core/src/shell.ts'),
+      '@dev-toolchain/term-config': fromRoot('libs/term-config/src/index.ts'),
     },
   },
   build: {

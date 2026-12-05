@@ -1,4 +1,4 @@
-import type { ActivityEvent } from '@linux-toolchain/term-config';
+import type { ActivityEvent } from '@dev-toolchain/term-config';
 import { createActivityBus } from './activity-bus';
 
 const started = (id: string): ActivityEvent => ({

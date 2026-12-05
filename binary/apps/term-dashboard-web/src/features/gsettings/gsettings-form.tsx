@@ -1,7 +1,7 @@
 import {
   API_PATHS,
   type GSettingsSchemaView,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { RotateCwIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StatePanel } from '../../components/state-panel';

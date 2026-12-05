@@ -61,9 +61,7 @@
       "inputs": ["production", "^production"],
       "outputs": ["{workspaceRoot}/dist/apps/term-dashboard"],
       "options": {
-        "commands": [
-          "rm -rf dist/apps/term-dashboard/web && cp -R dist/apps/term-dashboard-web dist/apps/term-dashboard/web"
-        ],
+        "commands": ["node apps/term-dashboard/scripts/copy-web.mjs"],
         "cwd": "{workspaceRoot}"
       }
     },

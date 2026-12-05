@@ -1,8 +1,5 @@
 // @vitest-environment jsdom
-import {
-  API_PATHS,
-  type TerminalInventory,
-} from '@linux-toolchain/term-config';
+import { API_PATHS, type TerminalInventory } from '@dev-toolchain/term-config';
 import {
   act,
   cleanup,

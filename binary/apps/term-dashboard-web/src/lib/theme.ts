@@ -1,4 +1,4 @@
-import type { Settings, ThemeMode } from '@linux-toolchain/term-config';
+import type { Settings, ThemeMode } from '@dev-toolchain/term-config';
 import {
   createContext,
   createElement,

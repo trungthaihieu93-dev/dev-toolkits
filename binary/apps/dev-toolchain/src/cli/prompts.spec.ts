@@ -1,4 +1,4 @@
-import { getToolchain, type Toolchain } from '@linux-toolchain/toolchains';
+import { getToolchain, type Toolchain } from '@dev-toolchain/toolchains';
 import { ScriptedPrompts } from '../testing/helpers';
 import {
   isPromptAbort,

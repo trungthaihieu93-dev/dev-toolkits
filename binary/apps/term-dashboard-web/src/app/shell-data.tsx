@@ -1,4 +1,4 @@
-import type { Health, TerminalInventory } from '@linux-toolchain/term-config';
+import type { Health, TerminalInventory } from '@dev-toolchain/term-config';
 import { createContext, useContext, type ReactNode } from 'react';
 import { useResource, type Resource } from '../lib/api';
 

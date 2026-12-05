@@ -13,7 +13,7 @@ import {
   type Option,
   type SelectOption,
   type Toolchain,
-} from '@linux-toolchain/toolchains';
+} from '@dev-toolchain/toolchains';
 
 export interface PromptChoice {
   name: string;

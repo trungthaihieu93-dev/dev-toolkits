@@ -1,4 +1,4 @@
-import type { SavePreview } from '@linux-toolchain/term-config';
+import type { SavePreview } from '@dev-toolchain/term-config';
 import { applyPatch, parsePatch, reversePatch } from 'diff';
 
 /**

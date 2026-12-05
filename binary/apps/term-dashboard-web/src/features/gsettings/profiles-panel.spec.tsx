@@ -3,7 +3,7 @@ import {
   API_PATHS,
   type GSettingsTerminalSchemas,
   type TerminalProfilesView,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ToastProvider } from '../../components/ui/toast';
 import { TooltipProvider } from '../../components/ui/tooltip';

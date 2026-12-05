@@ -2,50 +2,53 @@
 
 Guide for AI agents (and humans) working in this repository. It is the single
 source of truth; `CLAUDE.md` imports it. User-facing CLI behaviour lives in
-`ubuntu/apps/linux-toolchain/README.md`; do not restate it here.
+`binary/apps/dev-toolchain/README.md`; do not restate it here.
 
 ## Purpose
 
-`linux-toolchain` is an interactive installer for developer toolchains on
-Debian/Ubuntu, published to npm and run with `npx linux-toolchain` or
-`bunx linux-toolchain`. It is a TypeScript port of
-`ubuntu/install-toolchains.sh`: the same toolchain ids and rc/profile markers,
+`dev-toolchain` is an interactive installer for developer toolchains on
+Debian/Ubuntu, published to npm and run with `npx dev-toolchain` or
+`bunx dev-toolchain`. It is a TypeScript port of
+`linux/install-toolchains.sh`: the same toolchain ids and rc/profile markers,
 plus per-toolchain sub-options, add-ons and `--dry-run`.
 
-The workspace also holds `td` (npm package `linux-term-dashboard`, private and
+The workspace also holds `td` (npm package `dev-term-dashboard`, private and
 not released yet): a local web dashboard for Ghostty, Ptyxis/GNOME Terminal
 and bash/zsh configuration. Its user-facing behaviour, safety model and
-sandboxed testing setup are in `ubuntu/apps/term-dashboard/README.md`.
+sandboxed testing setup are in `binary/apps/term-dashboard/README.md`.
 
 ## Repository layout
 
 | Path                                               | Owns                                                                 |
 | -------------------------------------------------- | -------------------------------------------------------------------- |
-| `ubuntu/`                                          | Nx workspace (bun). All code, tests and Nx commands live here        |
+| `binary/`                                          | Nx workspace (bun). All code, tests and Nx commands live here        |
+| `linux/`                                           | `install-toolchains.sh`, the legacy bash installer kept as reference |
 | `website/`                                         | Docs site (Astro + Starlight, bun); see "Docs site"                  |
 | `.github/workflows/`                               | `ci.yml` (checks and npm release) and `docs.yml` (Cloudflare Pages)  |
 | `AGENTS.md`, `CLAUDE.md`                           | Agent guide (this file) and the Claude Code import of it             |
 | `.claude/`, `.agents/`, `.codex/`, `opencode.json` | Agent configuration and skills; see "Skills and agent configuration" |
 
-Inside `ubuntu/`. Code paths in the rest of this guide are relative to
-`ubuntu/`; agent-config paths (starting with `.claude`, `.agents`, `.codex`
+Inside `binary/`. Code paths in the rest of this guide are relative to
+`binary/`; agent-config paths (starting with `.claude`, `.agents`, `.codex`
 or `opencode.json`) are relative to the repository root.
 
 | Path                      | Owns                                                                                |
 | ------------------------- | ----------------------------------------------------------------------------------- |
-| `apps/linux-toolchain`    | CLI (commander + `@inquirer/prompts` + chalk), bundled by esbuild into one ESM file |
+| `apps/dev-toolchain`    | CLI (commander + `@inquirer/prompts` + chalk), bundled by esbuild into one ESM file |
 | `apps/term-dashboard`     | `td`: commander CLI and Hono server on 127.0.0.1, bundled by esbuild; e2e in `e2e/` |
 | `apps/term-dashboard-web` | td's dashboard (Vite + React + Tailwind, xterm.js, Monaco), copied into td's `web/` |
-| `libs/core`               | `@linux-toolchain/core`: Runner, context resolution, logger, shell snippet builders |
-| `libs/toolchains`         | `@linux-toolchain/toolchains`: catalog, option parsing, selection, installers       |
-| `libs/term-config`        | `@linux-toolchain/term-config`: td API contract, Ghostty/gschema/shell-block codecs |
-| `install-toolchains.sh`   | Legacy bash installer, kept as the reference. Do not delete it                      |
+| `libs/core`               | `@dev-toolchain/core`: Runner, context resolution, logger, shell snippet builders |
+| `libs/toolchains`         | `@dev-toolchain/toolchains`: catalog, option parsing, selection, installers       |
+| `libs/term-config`        | `@dev-toolchain/term-config`: td API contract, Ghostty/gschema/shell-block codecs |
+
+`linux/install-toolchains.sh` (outside the workspace) is the legacy bash
+installer, kept as the reference. Do not delete it.
 
 The libs are bundled into the apps and never published on their own.
 
 ## Commands
 
-Run from `ubuntu/` (Nx 24.0.5, bun 1.4.4). Nx commands do not work from the
+Run from `binary/` (Nx 24.0.5, bun 1.4.4). Nx commands do not work from the
 repository root, which is not an Nx workspace:
 
 ```sh
@@ -62,7 +65,7 @@ bun --bun nx test term-config             # td's shared contract and codecs
 
 Bun is the package manager (`bun.lock`; `npm` is not used for development)
 and the runtime: the scripts run `bun --bun nx ...`, so Nx, vitest and eslint
-run on Bun, and `bun run dev` runs `apps/linux-toolchain/src/main.ts` directly
+run on Bun, and `bun run dev` runs `apps/dev-toolchain/src/main.ts` directly
 from TypeScript. The published bundle still targets Node 22.13 or newer. The
 e2e target runs the bundle with the current runtime (Bun under `bun run e2e`);
 the CI `node-compat` job runs it on Node 22.13 and 24. Do not add
@@ -71,7 +74,7 @@ build-from-source fallback that is not needed.
 
 The `dev` line prints every root/user script a full install would run and
 changes nothing. The publishable package is the build output folder
-`dist/apps/linux-toolchain/` (`main.js`, `package.json`, `README.md`, `LICENSE`).
+`dist/apps/dev-toolchain/` (`main.js`, `package.json`, `README.md`, `LICENSE`).
 td builds in two steps: `term-dashboard:bundle` (esbuild) and
 `term-dashboard:build`, which copies `dist/apps/term-dashboard-web` into
 `dist/apps/term-dashboard/web/` (Nx asset copying skips gitignored `dist`
@@ -107,7 +110,7 @@ paths).
   turns an add-on failure into a warning instead of failing the toolchain;
   `requireApt` fails early without apt-get. GitHub release downloads with
   sha256 verification: `libs/toolchains/src/github-release.ts`.
-- **CLI flow** (`apps/linux-toolchain/src/cli/`): `program.ts` (commander),
+- **CLI flow** (`apps/dev-toolchain/src/cli/`): `program.ts` (commander),
   `options.ts` (flags to run config), `prompts.ts`, `install.ts` and
   `execute.ts` (review, base packages, per-toolchain isolation, summary).
 
@@ -138,7 +141,7 @@ td (paths under `apps/term-dashboard/src/`):
   while the WebSocket is backed up (`pty/output-flow.ts`); closing the tab or
   any td exit signal kills the shell's whole session.
 - **Web** (`apps/term-dashboard-web/src/`): pages under `features/`, API
-  types from `@linux-toolchain/term-config`.
+  types from `@dev-toolchain/term-config`.
 
 ## Adding a toolchain
 
@@ -151,7 +154,7 @@ td (paths under `apps/term-dashboard/src/`):
 4. Keep add-ons to at most 3 choices in a `multi` option with key `addons`
    (`libs/toolchains/src/catalog.spec.ts` enforces it), and wrap each add-on in
    `tryAddon`.
-5. Add the toolchain row to the table in `apps/linux-toolchain/README.md`.
+5. Add the toolchain row to the table in `apps/dev-toolchain/README.md`.
 6. Run `bun run lint && bun run test && bun run build` and the dry-run invocation above.
 
 ## Invariants
@@ -163,7 +166,7 @@ td (paths under `apps/term-dashboard/src/`):
   `# devtools-profile-hook`) stay byte-identical to `install-toolchains.sh`.
 - At most 3 add-ons per toolchain.
 - Zero runtime dependencies in the published manifest
-  (`apps/linux-toolchain/package.json`). Third-party packages are
+  (`apps/dev-toolchain/package.json`). Third-party packages are
   `devDependencies` of the workspace and are inlined by esbuild.
 - Tests never run the CLI against the real system: use `RecordingRunner`, or
   the built bundle with `--dry-run`. Never run the CLI without `--dry-run` on a
@@ -195,27 +198,27 @@ td:
   real dotfiles or dconf database. Never run td against your real `HOME` from a
   test or script.
 - Zero runtime dependencies in `apps/term-dashboard/package.json`, as for
-  `linux-toolchain`.
+  `dev-toolchain`.
 
 ## Release
 
 Releasing is a version bump: change `version` in
-`apps/linux-toolchain/package.json` in a pull request and merge it. Merging is
+`apps/dev-toolchain/package.json` in a pull request and merge it. Merging is
 the outward-facing step, so bump only with the maintainer's go-ahead.
 
 On every push to `main` (and on a manual run of CI from `main`), the `release`
 job in `.github/workflows/ci.yml` runs after `checks`, `node-compat` and
 `smoke` pass. If that version is not on npm yet, it publishes the tarball those
 jobs tested (`npm publish --provenance`), waits until npm serves it, and pushes
-the `linux-toolchain@X.Y.Z` tag. A version that is already on npm is skipped,
+the `dev-toolchain@X.Y.Z` tag. A version that is already on npm is skipped,
 so re-running is safe.
 
-td (`linux-term-dashboard`) is `"private": true` and is not part of the
+td (`dev-term-dashboard`) is `"private": true` and is not part of the
 release job; CI only builds, tests and packs it. Enabling its release is a
 separate, maintainer-approved change (steps in its README's maintainer notes).
 
 Authentication: npm tries trusted publishing (OIDC; repository
-`trungthaihieu93-dev/linux-toolkits`, workflow `ci.yml`) first and falls back
+`trungthaihieu93-dev/dev-toolkits`, workflow `ci.yml`) first and falls back
 to the `NPM_TOKEN` secret, which must be a granular token with write access
 and "Bypass 2FA". After a trusted publisher is configured on npmjs.com, delete
 `NPM_TOKEN`.
@@ -227,7 +230,7 @@ the Nx workspace. Production: https://linux-toolkits-docs.pages.dev.
 
 ```sh
 cd website
-bun install                               # also run bun install in ubuntu/
+bun install                               # also run bun install in binary/
 bun run dev                               # http://localhost:4321
 bun test && bun run check && bun run build
 ```
@@ -237,7 +240,7 @@ bun test && bun run check && bun run build
   and `src/data/toolchains.json`; rendering lives in the pure
   `scripts/render-toolchains.ts` (tested by `bun test`). Both outputs are
   gitignored and regenerated by `predev`/`prebuild`/`precheck`. Never edit
-  them: change the catalog in `ubuntu/libs/toolchains` instead. Guides under
+  them: change the catalog in `binary/libs/toolchains` instead. Guides under
   `src/content/docs/ubuntu/*.mdx` are hand-written and must match
   `--help` and `list --json`; install examples carry `--dry-run`.
 - **Theme.** Colour and font tokens live only in `src/styles/theme.css`
@@ -253,8 +256,8 @@ bun test && bun run check && bun run build
 - **Links.** `starlight-links-validator` fails the build on broken internal
   links.
 - **Deploy.** `.github/workflows/docs.yml` builds on pull requests and `main`
-  (paths `website/**`, the CLI app, `ubuntu/libs/**`, `ubuntu/bun.lock`,
-  `ubuntu/package.json`, `ubuntu/tsconfig.base.json`), checks out the full
+  (paths `website/**`, the CLI app, `binary/libs/**`, `binary/bun.lock`,
+  `binary/package.json`, `binary/tsconfig.base.json`), checks out the full
   history for "Last updated" dates,
   deploys a preview per pull request with one updated comment, and deploys
   production from `main` to the Cloudflare Pages project `linux-toolkits-docs`
@@ -264,7 +267,7 @@ bun test && bun run check && bun run build
 ## Skills and agent configuration
 
 All agent configuration lives at the repository root, so Claude Code, Codex
-and opencode pick it up whether they start in the root or in `ubuntu/` (each
+and opencode pick it up whether they start in the root or in `binary/` (each
 one reads `AGENTS.md`/`CLAUDE.md` from the parent folders too). Start the agent
 in the repository root so the project config folders below are found.
 
@@ -280,19 +283,19 @@ Per agent:
   marketplace, enables `nx@nx-claude-plugins` and
   `superpowers@claude-plugins-official`, and allows the Nx daemon paths in the
   sandbox. The plugin's Nx MCP server starts in the session folder, so its
-  workspace tools only see the workspace when the session starts in `ubuntu/`;
+  workspace tools only see the workspace when the session starts in `binary/`;
   `nx_docs` works from anywhere. Skills: `.claude/skills/`.
 - **Codex**: `.codex/config.toml` starts `nx-mcp` with
-  `bun run --cwd ubuntu nx mcp .` (workspace path `ubuntu/`) and registers the CI monitor subagent
+  `bun run --cwd binary nx mcp .` (workspace path `binary/`) and registers the CI monitor subagent
   (`.codex/agents/ci-monitor-subagent.toml`). Skills: `.agents/skills/`.
 - **opencode**: `opencode.json` loads the superpowers plugin and starts
-  `nx-mcp` with the same `bun run --cwd ubuntu nx mcp .` command. opencode reads `AGENTS.md` and discovers skills in
+  `nx-mcp` with the same `bun run --cwd binary nx mcp .` command. opencode reads `AGENTS.md` and discovers skills in
   both `.claude/skills/` and `.agents/skills/`.
 
 The Nx files were generated by `bunx nx configure-ai-agents --agents claude codex`
-in `ubuntu/` and then moved to the root. Re-running that command writes into
-`ubuntu/` again: move any updated files up, merge its guidelines block into the
-block below, and delete the copies it creates under `ubuntu/` (`AGENTS.md`,
+in `binary/` and then moved to the root. Re-running that command writes into
+`binary/` again: move any updated files up, merge its guidelines block into the
+block below, and delete the copies it creates under `binary/` (`AGENTS.md`,
 `CLAUDE.md`, `.claude/`, `.agents/`, `.codex/`). Leave the block's start/end
 comments in place.
 

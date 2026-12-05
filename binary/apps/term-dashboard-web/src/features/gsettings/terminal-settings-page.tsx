@@ -5,7 +5,7 @@ import {
   type GSettingsRestoreResult,
   type NameList,
   type TerminalKind,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { HistoryIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useInventory } from '../../app/shell-data';

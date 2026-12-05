@@ -4,7 +4,7 @@ import type {
   NameList,
   ProfileCreated,
   TerminalProfilesView,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { badRequest } from '../../errors';
 import type {
   GSettingsService,

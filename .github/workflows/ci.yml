@@ -3,12 +3,14 @@ name: CI
 on:
   pull_request:
     paths:
-      - 'ubuntu/**'
+      - 'binary/**'
+      - 'linux/**'
       - '.github/workflows/**'
   push:
     branches: [main]
     paths:
-      - 'ubuntu/**'
+      - 'binary/**'
+      - 'linux/**'
       - '.github/workflows/**'
   workflow_dispatch:
 
@@ -28,7 +30,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: ubuntu
+        working-directory: binary
     env:
       NX_NO_CLOUD: 'true'
       NX_DAEMON: 'false'
@@ -43,12 +45,12 @@ jobs:
       # Bun is the package manager and the runtime for Nx, vitest and eslint.
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version-file: ubuntu/package.json
+          bun-version-file: binary/package.json
 
       - uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('ubuntu/bun.lock') }}
+          key: bun-${{ runner.os }}-${{ hashFiles('binary/bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
 
       # Node packs the bundle and runs it through npx, like a published install.
@@ -85,14 +87,14 @@ jobs:
         run: bun --bun nx format:check --all
 
       - name: ShellCheck install-toolchains.sh
-        run: shellcheck --severity=warning install-toolchains.sh
+        run: shellcheck --severity=warning ../linux/install-toolchains.sh
 
       - name: Build package
-        run: bun --bun nx build linux-toolchain
+        run: bun --bun nx build dev-toolchain
 
       - name: Pack package
         id: pack
-        working-directory: ubuntu/dist/apps/linux-toolchain
+        working-directory: binary/dist/apps/dev-toolchain
         run: |
           file=$(npm pack --pack-destination "$RUNNER_TEMP" --json | jq -r '.[0].filename')
           test -f "$RUNNER_TEMP/$file"
@@ -112,7 +114,7 @@ jobs:
           mkdir bun-test
           cd bun-test
           bun add "$RUNNER_TEMP/$TGZ"
-          bunx linux-toolchain --help
+          bunx dev-toolchain --help
 
       - uses: actions/upload-artifact@v7
         with:
@@ -210,7 +212,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: ubuntu
+        working-directory: binary
     env:
       NX_NO_CLOUD: 'true'
       NX_DAEMON: 'false'
@@ -219,12 +221,12 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version-file: ubuntu/package.json
+          bun-version-file: binary/package.json
 
       - uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('ubuntu/bun.lock') }}
+          key: bun-${{ runner.os }}-${{ hashFiles('binary/bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
 
       - uses: actions/setup-node@v7
@@ -239,7 +241,7 @@ jobs:
 
       - name: Pack td package
         id: td-pack
-        working-directory: ubuntu/dist/apps/term-dashboard
+        working-directory: binary/dist/apps/term-dashboard
         run: |
           test "$(jq -r .private package.json)" = true
           mkdir -p "$RUNNER_TEMP/td-package"
@@ -275,8 +277,8 @@ jobs:
       - name: Run td tarball with npx
         working-directory: /tmp/td-package-artifact
         run: |
-          npx --yes ./linux-term-dashboard-*.tgz --version
-          npx --yes ./linux-term-dashboard-*.tgz --help
+          npx --yes ./dev-term-dashboard-*.tgz --version
+          npx --yes ./dev-term-dashboard-*.tgz --help
 
   td-node-compat:
     name: td on Node ${{ matrix.node }}
@@ -286,7 +288,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 22.13.0 is the engines.node floor td shares with linux-toolchain.
+        # 22.13.0 is the engines.node floor td shares with dev-toolchain.
         node: ['22.13.0', '24']
     steps:
       - uses: actions/setup-node@v7
@@ -385,7 +387,7 @@ jobs:
 
   release:
     name: Publish to npm (new version on main)
-    # Releasing = bump apps/linux-toolchain/package.json in a PR and merge.
+    # Releasing = bump apps/dev-toolchain/package.json in a PR and merge.
     # Publishes the tarball the checks job built and every job above tested.
     needs: [checks, node-compat, smoke]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -395,7 +397,7 @@ jobs:
       group: release-npm
       cancel-in-progress: false
     permissions:
-      # Push the linux-toolchain@X.Y.Z tag after publishing.
+      # Push the dev-toolchain@X.Y.Z tag after publishing.
       contents: write
       # npm trusted publishing (OIDC) and provenance attestations.
       id-token: write
@@ -418,7 +420,7 @@ jobs:
       - name: Read the package version
         id: version
         run: |
-          version=$(node -p "require('./ubuntu/apps/linux-toolchain/package.json').version")
+          version=$(node -p "require('./binary/apps/dev-toolchain/package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Package version: $version"
 
@@ -427,8 +429,8 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if published=$(npm view "linux-toolchain@$VERSION" version 2>/dev/null) && [ "$published" = "$VERSION" ]; then
-            echo "::notice::linux-toolchain@$VERSION is already on npm; nothing to publish."
+          if published=$(npm view "dev-toolchain@$VERSION" version 2>/dev/null) && [ "$published" = "$VERSION" ]; then
+            echo "::notice::dev-toolchain@$VERSION is already on npm; nothing to publish."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -457,8 +459,8 @@ jobs:
           tgz="${tarballs[0]}"
           tar -xzOf "$tgz" package/package.json | node -e '
             const pkg = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-            if (pkg.name !== "linux-toolchain" || pkg.version !== process.env.VERSION) {
-              console.error("::error::Tarball is " + pkg.name + "@" + pkg.version + ", expected linux-toolchain@" + process.env.VERSION);
+            if (pkg.name !== "dev-toolchain" || pkg.version !== process.env.VERSION) {
+              console.error("::error::Tarball is " + pkg.name + "@" + pkg.version + ", expected dev-toolchain@" + process.env.VERSION);
               process.exit(1);
             }
             console.log("Tarball is " + pkg.name + "@" + pkg.version);
@@ -481,14 +483,14 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           for attempt in $(seq 1 12); do
-            if [ "$(npm view "linux-toolchain@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
-              echo "linux-toolchain@$VERSION is live on npm."
+            if [ "$(npm view "dev-toolchain@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+              echo "dev-toolchain@$VERSION is live on npm."
               exit 0
             fi
             echo "Attempt $attempt: not visible yet, retrying in 10s."
             sleep 10
           done
-          echo "::error::linux-toolchain@$VERSION did not appear on npm within 2 minutes."
+          echo "::error::dev-toolchain@$VERSION did not appear on npm within 2 minutes."
           exit 1
 
       # Runs on every main release run, so a tag missed earlier is added later.
@@ -496,8 +498,8 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          tag="linux-toolchain@$VERSION"
-          if [ "$(npm view "linux-toolchain@$VERSION" version 2>/dev/null)" != "$VERSION" ]; then
+          tag="dev-toolchain@$VERSION"
+          if [ "$(npm view "dev-toolchain@$VERSION" version 2>/dev/null)" != "$VERSION" ]; then
             echo "$tag is not on npm; not tagging."
             exit 0
           fi

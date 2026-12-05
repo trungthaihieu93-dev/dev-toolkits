@@ -3,7 +3,7 @@ import {
   API_PATHS,
   type ActivityEvent,
   type ActivityStream,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { createSseParser } from './sse';
 
 export interface OutputChunk {

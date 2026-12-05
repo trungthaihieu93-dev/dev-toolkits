@@ -1,4 +1,4 @@
-# linux-term-dashboard (`td`)
+# dev-term-dashboard (`td`)
 
 A local web dashboard for terminal and shell configuration on Linux. Running
 `td` starts a server on `127.0.0.1`, prints a one-time launch URL and opens it
@@ -30,8 +30,8 @@ The package is not on npm yet (see [Maintainer notes](#maintainer-notes)).
 Once it is published:
 
 ```sh
-npx linux-term-dashboard        # or: bunx linux-term-dashboard
-npm install -g linux-term-dashboard && td
+npx dev-term-dashboard        # or: bunx dev-term-dashboard
+npm install -g dev-term-dashboard && td
 ```
 
 Until then, build and link it from this repository (see
@@ -168,7 +168,7 @@ Backups live in `~/.local/state/term-dashboard/backups/` (or
 
 ## Local development
 
-From `ubuntu/` in the repository:
+From `binary/` in the repository:
 
 ```sh
 bun run dev:td        # td from source on 127.0.0.1:4777 plus Vite on http://localhost:5173
@@ -211,13 +211,13 @@ The unit, integration and e2e tests use the same setup.
 ## Maintainer notes
 
 The package is `"private": true`, and the CI `release` job publishes only
-`linux-toolchain`.
+`dev-toolchain`.
 
 td's lint, unit tests, build and e2e tests run in the `checks` job with the
 rest of the workspace, together with the zsh install they need. td shares
-libraries with `linux-toolchain`, and CI covers every project, so `release`
+libraries with `dev-toolchain`, and CI covers every project, so `release`
 depends on them: a failing td test, or a failed zsh install, holds back a
-`linux-toolchain` publish.
+`dev-toolchain` publish.
 
 Only the td packaging and runtime checks sit outside the release gate. The
 `td` job packs the package (artifact `td-package`). `td-node-compat` runs
@@ -230,7 +230,7 @@ Publishing td is a separate change that needs the maintainer's go-ahead:
 
 1. Remove `"private": true` from `apps/term-dashboard/package.json`.
 2. Add the `td-package` tarball to the `release` job, next to the
-   `linux-toolchain` one, with its own "already on npm" check and tag.
+   `dev-toolchain` one, with its own "already on npm" check and tag.
 3. Publish the first version once (a new package has no trusted publisher
    yet).
-4. Configure trusted publishing for `linux-term-dashboard` on npmjs.com.
+4. Configure trusted publishing for `dev-term-dashboard` on npmjs.com.

@@ -1,6 +1,6 @@
 ---
 title: How it works
-description: How linux-toolchain uses sudo, configures your shell with idempotent markers, handles add-on failures and verifies downloads.
+description: How dev-toolchain uses sudo, configures your shell with idempotent markers, handles add-on failures and verifies downloads.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -25,7 +25,7 @@ the first root step, and the CLI keeps the sudo timestamp fresh in the
 background for the rest of the run, so a long install does not ask again. The
 CLI never reads or stores your password; `sudo` asks for it on the terminal.
 
-### Running as root (`sudo npx linux-toolchain`)
+### Running as root (`sudo npx dev-toolchain`)
 
 Root steps run directly. User steps run through `runuser` as the target user,
 with `HOME`, `USER` and `LOGNAME` set for that user, so tools still land in

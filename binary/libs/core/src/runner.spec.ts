@@ -198,7 +198,7 @@ describe('sanitizeEnv', () => {
     PATH: [
       '/home/alice/src/node_modules/.bin',
       '/home/alice/.npm/_npx/0123abcd/node_modules/.bin',
-      '/tmp/bunx-1000-linux-toolchain@latest/node_modules/.bin',
+      '/tmp/bunx-1000-dev-toolchain@latest/node_modules/.bin',
       '/usr/lib/node_modules/npm/node_modules/@npmcli/run-script/lib/node-gyp-bin',
       '/home/alice/.local/bin',
       '/usr/local/bin',

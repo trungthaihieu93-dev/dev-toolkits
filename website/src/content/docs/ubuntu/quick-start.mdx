@@ -1,6 +1,6 @@
 ---
 title: Quick start
-description: Preview what linux-toolchain would do with --dry-run, then run your first interactive install with npx or bunx.
+description: Preview what dev-toolchain would do with --dry-run, then run your first interactive install with npx or bunx.
 ---
 
 import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
@@ -27,12 +27,12 @@ import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
    <Tabs syncKey="runner">
    <TabItem label="npx">
    ```sh title="Terminal"
-   npx linux-toolchain --all --defaults --dry-run
+   npx dev-toolchain --all --defaults --dry-run
    ```
    </TabItem>
    <TabItem label="bunx">
    ```sh title="Terminal"
-   bunx linux-toolchain --all --defaults --dry-run
+   bunx dev-toolchain --all --defaults --dry-run
    ```
    </TabItem>
    </Tabs>
@@ -44,7 +44,7 @@ import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
    other scripts are still printed.
 
    `--dry-run` also works with the interactive menu
-   (`npx linux-toolchain --dry-run`): you go through every question and get
+   (`npx dev-toolchain --dry-run`): you go through every question and get
    the scripts instead of an install.
 
 3. **Run it interactively.** This installs: nothing changes until you
@@ -53,12 +53,12 @@ import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
    <Tabs syncKey="runner">
    <TabItem label="npx">
    ```sh title="Terminal (installs)"
-   npx linux-toolchain
+   npx dev-toolchain
    ```
    </TabItem>
    <TabItem label="bunx">
    ```sh title="Terminal (installs)"
-   bunx linux-toolchain
+   bunx dev-toolchain
    ```
    </TabItem>
    </Tabs>
@@ -78,7 +78,7 @@ import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
 
 <Aside type="tip" title="No prompts">
 	Pass the toolchain ids and `--defaults` to skip the menus, for example
-	`npx linux-toolchain --only go,rust --defaults --dry-run`. Remove
+	`npx dev-toolchain --only go,rust --defaults --dry-run`. Remove
 	`--dry-run` when the output looks right. See [Usage](/ubuntu/usage/) for
 	every flag.
 </Aside>

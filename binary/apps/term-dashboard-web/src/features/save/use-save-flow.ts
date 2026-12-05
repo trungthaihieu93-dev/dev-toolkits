@@ -1,4 +1,4 @@
-import type { SavePreview } from '@linux-toolchain/term-config';
+import type { SavePreview } from '@dev-toolchain/term-config';
 import { useCallback, useRef, useState } from 'react';
 import { useToast } from '../../components/ui/toast';
 import { ApiRequestError, describeError } from '../../lib/api';

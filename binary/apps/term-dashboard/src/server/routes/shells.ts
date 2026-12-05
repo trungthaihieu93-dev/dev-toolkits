@@ -4,7 +4,7 @@ import type {
   SavePreview,
   SaveResult,
   ShellFileView,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { MAX_FILE_BYTES } from '../../files/file-store';
 import {
   parseShellBlockModel,

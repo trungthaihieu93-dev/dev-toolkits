@@ -3,12 +3,12 @@ import {
   RecordingRunner,
   type Context,
   type TextSink,
-} from '@linux-toolchain/core';
+} from '@dev-toolchain/core';
 import {
   catalog,
   type Choices,
   type Toolchain,
-} from '@linux-toolchain/toolchains';
+} from '@dev-toolchain/toolchains';
 import type { InstallDeps } from '../cli/install';
 import type { ProgramDeps } from '../cli/program';
 import type { PromptChoice, PromptFns } from '../cli/prompts';

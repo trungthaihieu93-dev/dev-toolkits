@@ -1,11 +1,11 @@
 ---
 title: Prerequisites
-description: Install Node.js 22.13 or newer (with nvm) or bun before running linux-toolchain with npx or bunx.
+description: Install Node.js 22.13 or newer (with nvm) or bun before running dev-toolchain with npx or bunx.
 ---
 
 import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
 
-`linux-toolchain` runs with `npx` (Node.js 22.13 or newer) or with `bunx`
+`dev-toolchain` runs with `npx` (Node.js 22.13 or newer) or with `bunx`
 (bun). A fresh Debian or Ubuntu install has neither, so install one of them
 first. You only need one.
 
@@ -35,7 +35,7 @@ sudo apt-get install -y curl unzip ca-certificates
 
 <Aside type="caution" title="Do not use apt's nodejs">
 	The `nodejs` package in the Ubuntu and Debian archives is usually older
-	than 22.13 (for example Node 18 on Ubuntu 24.04), which `linux-toolchain`
+	than 22.13 (for example Node 18 on Ubuntu 24.04), which `dev-toolchain`
 	does not support. Install Node.js with nvm instead.
 </Aside>
 
@@ -104,7 +104,7 @@ Other ways to install Node.js are listed on the
 
 <Aside type="tip" title="Run it as your normal user">
 	nvm and bun live in your home directory, so `sudo` does not see them. Run
-	`npx linux-toolchain` as yourself; it asks for `sudo` only for the steps
+	`npx dev-toolchain` as yourself; it asks for `sudo` only for the steps
 	that need it. If you do run it with `sudo`, see
 	[Troubleshooting](/ubuntu/troubleshooting/).
 </Aside>

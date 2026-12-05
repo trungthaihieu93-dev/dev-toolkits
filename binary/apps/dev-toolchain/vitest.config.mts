@@ -2,12 +2,12 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig(() => ({
   root: import.meta.dirname,
-  cacheDir: '../../node_modules/.vite/apps/linux-toolchain',
+  cacheDir: '../../node_modules/.vite/apps/dev-toolchain',
   resolve: {
     tsconfigPaths: true,
   },
   test: {
-    name: 'linux-toolchain',
+    name: 'dev-toolchain',
     watch: false,
     globals: true,
     environment: 'node',
@@ -15,7 +15,7 @@ export default defineConfig(() => ({
     passWithNoTests: true,
     reporters: ['default'],
     coverage: {
-      reportsDirectory: '../../coverage/apps/linux-toolchain',
+      reportsDirectory: '../../coverage/apps/dev-toolchain',
       provider: 'v8' as const,
     },
   },

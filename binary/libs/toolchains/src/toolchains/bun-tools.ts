@@ -1,4 +1,4 @@
-import { shQuote } from '@linux-toolchain/core';
+import { shQuote } from '@dev-toolchain/core';
 import { choiceList } from '../options';
 import type { Toolchain } from '../types';
 

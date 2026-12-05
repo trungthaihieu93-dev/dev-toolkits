@@ -1,5 +1,5 @@
 import chalk from 'chalk';
-import type { Option, Toolchain } from '@linux-toolchain/toolchains';
+import type { Option, Toolchain } from '@dev-toolchain/toolchains';
 
 /** JSON shape of one `list --json` entry. */
 export interface ToolchainListing {

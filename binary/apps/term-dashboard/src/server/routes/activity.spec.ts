@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { ActivityEvent } from '@linux-toolchain/term-config';
+import type { ActivityEvent } from '@dev-toolchain/term-config';
 import { createActivityBus } from '../../exec/activity-bus';
 import { activityRoutes } from './activity';
 

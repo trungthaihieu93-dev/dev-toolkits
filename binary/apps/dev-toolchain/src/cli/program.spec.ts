@@ -1,5 +1,5 @@
 import chalk from 'chalk';
-import { catalog } from '@linux-toolchain/toolchains';
+import { catalog } from '@dev-toolchain/toolchains';
 import pkg from '../../package.json' with { type: 'json' };
 import { spyCatalog, testDeps } from '../testing/helpers';
 import { runInstall } from './install';

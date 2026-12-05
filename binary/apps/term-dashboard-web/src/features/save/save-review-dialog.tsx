@@ -1,4 +1,4 @@
-import type { CheckResult, SavePreview } from '@linux-toolchain/term-config';
+import type { CheckResult, SavePreview } from '@dev-toolchain/term-config';
 import {
   ArchiveIcon,
   CircleAlertIcon,

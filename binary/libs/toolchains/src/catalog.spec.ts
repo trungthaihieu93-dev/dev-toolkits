@@ -19,7 +19,7 @@ const IDS = [
 
 describe('catalog invariants', () => {
   it('exposes the package name', () => {
-    expect(toolchainsName).toBe('@linux-toolchain/toolchains');
+    expect(toolchainsName).toBe('@dev-toolchain/toolchains');
   });
 
   it('has exactly the bash script ids, in order', () => {

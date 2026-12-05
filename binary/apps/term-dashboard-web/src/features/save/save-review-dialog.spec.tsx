@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { SavePreview } from '@linux-toolchain/term-config';
+import type { SavePreview } from '@dev-toolchain/term-config';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createTwoFilesPatch } from 'diff';
 import { SaveReviewDialog } from './save-review-dialog';

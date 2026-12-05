@@ -1,6 +1,6 @@
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { parseGSchema, type GSchema } from '@linux-toolchain/term-config';
+import { parseGSchema, type GSchema } from '@dev-toolchain/term-config';
 import { HttpError } from '../errors';
 import {
   RecordingCommandRunner,

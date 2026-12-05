@@ -1,14 +1,14 @@
 ---
 title: Ubuntu toolchains
-description: linux-toolchain, an interactive installer for 13 developer toolchains on Debian and Ubuntu, with per-toolchain options, add-ons and a dry run.
+description: dev-toolchain, an interactive installer for 13 developer toolchains on Debian and Ubuntu, with per-toolchain options, add-ons and a dry run.
 sidebar:
   label: Overview
 ---
 
 import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-`linux-toolchain` is an interactive installer for developer toolchains on
-Debian and Ubuntu. Run it with `npx linux-toolchain` or `bunx linux-toolchain`,
+`dev-toolchain` is an interactive installer for developer toolchains on
+Debian and Ubuntu. Run it with `npx dev-toolchain` or `bunx dev-toolchain`,
 pick the toolchains you want, choose each one's options and add-ons, review the
 plan, and it installs them one after another.
 
@@ -63,7 +63,7 @@ release channel) and up to three add-ons. The
   A failing add-on becomes a warning in the summary.
 
 <Aside type="tip">
-	Start with `npx linux-toolchain --all --defaults --dry-run` to see every
+	Start with `npx dev-toolchain --all --defaults --dry-run` to see every
 	script a full install would run, without changing anything. It still asks
 	you to accept the Android SDK licenses and to confirm the review.
 </Aside>

@@ -1,5 +1,5 @@
 /** Package identifier, used to verify the library is bundled into the CLI. */
-export const coreName = '@linux-toolchain/core';
+export const coreName = '@dev-toolchain/core';
 
 export * from './context';
 export * from './logger';

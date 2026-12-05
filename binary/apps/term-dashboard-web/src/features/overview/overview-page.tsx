@@ -3,7 +3,7 @@ import type {
   GSettingsTerminalInfo,
   ShellInfo,
   TerminalInventory,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { ArrowRightIcon, RotateCwIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { StatePanel } from '../../components/state-panel';

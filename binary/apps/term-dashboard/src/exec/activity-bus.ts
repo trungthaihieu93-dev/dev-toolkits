@@ -2,7 +2,7 @@ import {
   ACTIVITY_LIMITS,
   type ActivityEvent,
   type ActivityOutput,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 
 export type ActivityListener = (event: ActivityEvent) => void;
 

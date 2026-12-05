@@ -6,7 +6,7 @@ import {
   type GSettingsRestoreResult,
   type SavePreview,
   type SaveResult,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { previewWrite } from '../../files/preview';
 import type { Services } from '../services';
 import { fileIdOf, mtimeField, optionalObjectBody, tsParam } from './http';

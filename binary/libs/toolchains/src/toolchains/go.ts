@@ -1,4 +1,4 @@
-import { arch, writeProfile } from '@linux-toolchain/core';
+import { arch, writeProfile } from '@dev-toolchain/core';
 import { installGithubBinary, latestRelease } from '../github-release';
 import { choiceList, choiceString } from '../options';
 import type { InstallContext, Toolchain } from '../types';

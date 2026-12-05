@@ -7,7 +7,7 @@
  * Imported only by the lazy editor chunk, so the main bundle stays small.
  */
 import { loader } from '@monaco-editor/react';
-import type { ThemeMode } from '@linux-toolchain/term-config';
+import type { ThemeMode } from '@dev-toolchain/term-config';
 import * as monaco from 'monaco-editor/editor/editor.api';
 import 'monaco-editor/features/register.all';
 import 'monaco-editor/languages/definitions/shell/register';

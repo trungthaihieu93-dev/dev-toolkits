@@ -1,9 +1,6 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  API_PATHS,
-  type TerminalInventory,
-} from '@linux-toolchain/term-config';
+import { API_PATHS, type TerminalInventory } from '@dev-toolchain/term-config';
 import { RecordingCommandRunner } from '../../exec/command-runner';
 import { createSandbox, type Sandbox } from '../../testing/sandbox';
 import { createApp } from '../app';

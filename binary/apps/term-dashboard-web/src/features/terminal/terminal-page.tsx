@@ -3,7 +3,7 @@ import {
   PTY_SUBPROTOCOL,
   type PtyClientMessage,
   type PtyServerMessage,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal, type ITheme } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';

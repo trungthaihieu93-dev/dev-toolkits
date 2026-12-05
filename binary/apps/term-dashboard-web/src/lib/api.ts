@@ -5,7 +5,7 @@ import {
   type Settings,
   type SettingsUpdate,
   type TerminalInventory,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import {
   createContext,
   useCallback,

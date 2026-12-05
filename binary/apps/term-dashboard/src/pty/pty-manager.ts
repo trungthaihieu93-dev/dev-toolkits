@@ -2,7 +2,7 @@ import {
   PTY_LIMITS,
   type Availability,
   type PtyServerMessage,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import { errorMessage } from '../errors';
 import type { CommandRunner } from '../exec/command-runner';
 import { findExecutable, type Env } from '../system/environment';

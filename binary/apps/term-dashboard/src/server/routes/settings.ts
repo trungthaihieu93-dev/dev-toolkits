@@ -1,5 +1,5 @@
 import type { Hono } from 'hono';
-import { API_PATHS, type Settings } from '@linux-toolchain/term-config';
+import { API_PATHS, type Settings } from '@dev-toolchain/term-config';
 import type { SettingsStore } from '../../settings/settings-store';
 import { jsonBody } from './http';
 

@@ -9,7 +9,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { GhosttyEdit } from '@linux-toolchain/term-config';
+import type { GhosttyEdit } from '@dev-toolchain/term-config';
 import { HttpError } from '../errors';
 import {
   RecordingCommandRunner,

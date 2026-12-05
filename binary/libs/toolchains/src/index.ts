@@ -1,5 +1,5 @@
 /** Package identifier, used to verify the library is bundled into the CLI. */
-export const toolchainsName = '@linux-toolchain/toolchains';
+export const toolchainsName = '@dev-toolchain/toolchains';
 
 export * from './types';
 export * from './catalog';

@@ -53,9 +53,7 @@ export class ContextUsageError extends Error {
 
 function defaultGetuid(): number {
   if (typeof process.getuid !== 'function') {
-    throw new Error(
-      'this platform has no user ids; linux-toolchain needs Linux',
-    );
+    throw new Error('this platform has no user ids; dev-toolchain needs Linux');
   }
   return process.getuid();
 }

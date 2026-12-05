@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
-import type { Context, Logger, Runner } from '@linux-toolchain/core';
+import type { Context, Logger, Runner } from '@dev-toolchain/core';
 import type { InstallContext } from './types';
 
 export interface InstallContextInit {

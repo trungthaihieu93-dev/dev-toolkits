@@ -4,7 +4,7 @@ import {
   ACTIVITY_LIMITS,
   API_PATHS,
   type ActivityEvent,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import type { ActivityBus } from '../../exec/activity-bus';
 
 /** A client this far behind is disconnected; it replays history on reconnect. */

@@ -4,7 +4,7 @@
   "mcp": {
     "nx-mcp": {
       "type": "local",
-      "command": ["bun", "run", "--cwd", "ubuntu", "nx", "mcp", "."],
+      "command": ["bun", "run", "--cwd", "binary", "nx", "mcp", "."],
       "enabled": true
     }
   }

@@ -3,7 +3,7 @@ import {
   parseGVariant,
   type GSettingsKeyView,
   type GVariantValue,
-} from '@linux-toolchain/term-config';
+} from '@dev-toolchain/term-config';
 import type { FieldDescriptor, FieldValue } from '../schema-form/types';
 
 const NUMERIC = new Set(['y', 'n', 'q', 'i', 'u', 'd']);

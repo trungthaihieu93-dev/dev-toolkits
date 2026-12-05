@@ -1,4 +1,4 @@
-import { RecordingRunner, type Logger } from '@linux-toolchain/core';
+import { RecordingRunner, type Logger } from '@dev-toolchain/core';
 import { createInstallContext } from './install-context';
 
 describe('createInstallContext', () => {
@@ -35,7 +35,7 @@ describe('createInstallContext', () => {
       logger,
     });
     expect(real.exists('/')).toBe(true);
-    expect(real.listDir('/no/such/dir/linux-toolchain')).toEqual([]);
+    expect(real.listDir('/no/such/dir/dev-toolchain')).toEqual([]);
     const fake = createInstallContext({
       runner: new RecordingRunner(),
       ctx,

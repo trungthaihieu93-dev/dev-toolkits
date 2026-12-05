@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
-import type { ActivityStream } from '@linux-toolchain/term-config';
+import type { ActivityStream } from '@dev-toolchain/term-config';
 import type { ActivityBus } from './activity-bus';
 
 export interface RunOptions {

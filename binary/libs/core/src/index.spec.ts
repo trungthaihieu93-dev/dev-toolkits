@@ -1,7 +1,7 @@
 import { coreName } from './index';
 
-describe('@linux-toolchain/core', () => {
+describe('@dev-toolchain/core', () => {
   it('exposes its package name', () => {
-    expect(coreName).toBe('@linux-toolchain/core');
+    expect(coreName).toBe('@dev-toolchain/core');
   });
 });

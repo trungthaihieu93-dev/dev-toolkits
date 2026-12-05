@@ -1,4 +1,4 @@
-import { aptInstall, shQuote, writeProfile } from '@linux-toolchain/core';
+import { aptInstall, shQuote, writeProfile } from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../options';
 import type { InstallContext, Toolchain } from '../types';
 import { errorMessage, requireApt, tryAddon } from './shared';
@@ -18,7 +18,7 @@ export async function latestGradleVersion(ic: InstallContext): Promise<string> {
   let reason: string;
   try {
     const res = await ic.fetch(GRADLE_VERSION_URL, {
-      headers: { Accept: 'application/json', 'User-Agent': 'linux-toolchain' },
+      headers: { Accept: 'application/json', 'User-Agent': 'dev-toolchain' },
       signal: AbortSignal.timeout(15_000),
     });
     if (res.ok) {

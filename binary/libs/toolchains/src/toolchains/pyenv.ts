@@ -1,4 +1,4 @@
-import { addRcBlock, aptInstall } from '@linux-toolchain/core';
+import { addRcBlock, aptInstall } from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../options';
 import type { Toolchain } from '../types';
 import { requireApt, tryAddon } from './shared';

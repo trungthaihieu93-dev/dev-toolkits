@@ -1,7 +1,7 @@
 {
-  "name": "linux-toolchain",
+  "name": "dev-toolchain",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "apps/linux-toolchain/src",
+  "sourceRoot": "apps/dev-toolchain/src",
   "projectType": "application",
   "tags": [],
   "targets": {
@@ -11,26 +11,26 @@
       "defaultConfiguration": "production",
       "options": {
         "platform": "node",
-        "outputPath": "dist/apps/linux-toolchain",
+        "outputPath": "dist/apps/dev-toolchain",
         "format": ["esm"],
         "bundle": true,
         "thirdParty": true,
         "generatePackageJson": false,
-        "main": "apps/linux-toolchain/src/main.ts",
-        "tsConfig": "apps/linux-toolchain/tsconfig.app.json",
+        "main": "apps/dev-toolchain/src/main.ts",
+        "tsConfig": "apps/dev-toolchain/tsconfig.app.json",
         "assets": [
           {
-            "input": "apps/linux-toolchain",
+            "input": "apps/dev-toolchain",
             "glob": "package.json",
             "output": "."
           },
           {
-            "input": "apps/linux-toolchain",
+            "input": "apps/dev-toolchain",
             "glob": "README.md",
             "output": "."
           },
           {
-            "input": "apps/linux-toolchain",
+            "input": "apps/dev-toolchain",
             "glob": "LICENSE",
             "output": "."
           }
@@ -57,7 +57,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
       "options": {
-        "command": "vitest run --config apps/linux-toolchain/vitest.e2e.config.mts",
+        "command": "vitest run --config apps/dev-toolchain/vitest.e2e.config.mts",
         "cwd": "{workspaceRoot}"
       }
     }

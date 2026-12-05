@@ -1,5 +1,5 @@
 import { createTwoFilesPatch } from 'diff';
-import type { FileId, SavePreview } from '@linux-toolchain/term-config';
+import type { FileId, SavePreview } from '@dev-toolchain/term-config';
 import type { FileSnapshot, FileStore } from './file-store';
 
 /** Unified diff from `current` to `candidate`; '' when they are equal. */

@@ -3,7 +3,7 @@ import {
   parseOpts,
   type Choices,
   type Toolchain,
-} from '@linux-toolchain/toolchains';
+} from '@dev-toolchain/toolchains';
 
 /** Invalid command-line usage; the CLI exits with code 2. */
 export class UsageError extends Error {

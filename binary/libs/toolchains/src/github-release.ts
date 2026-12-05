@@ -1,4 +1,4 @@
-import { shQuote } from '@linux-toolchain/core';
+import { shQuote } from '@dev-toolchain/core';
 
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const TAG_RE = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
@@ -34,7 +34,7 @@ export async function latestRelease(
       {
         headers: {
           Accept: 'application/vnd.github+json',
-          'User-Agent': 'linux-toolchain',
+          'User-Agent': 'dev-toolchain',
         },
         signal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
       },

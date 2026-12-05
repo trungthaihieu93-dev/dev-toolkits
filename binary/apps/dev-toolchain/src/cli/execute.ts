@@ -5,14 +5,14 @@ import {
   type Logger,
   type Runner,
   type TextSink,
-} from '@linux-toolchain/core';
+} from '@dev-toolchain/core';
 import {
   createInstallContext,
   type ChoiceValue,
   type Choices,
   type InstallContextInit,
   type Toolchain,
-} from '@linux-toolchain/toolchains';
+} from '@dev-toolchain/toolchains';
 
 /** One toolchain ready to install. */
 export interface PlannedToolchain {

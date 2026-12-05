@@ -3,7 +3,7 @@ import {
   aptInstall,
   shQuote,
   writeProfile,
-} from '@linux-toolchain/core';
+} from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../options';
 import type { Toolchain } from '../types';
 import { requireApt, tryAddon } from './shared';

@@ -1,4 +1,4 @@
-import { aptInstall, shQuote, writeProfile } from '@linux-toolchain/core';
+import { aptInstall, shQuote, writeProfile } from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../options';
 import type { InstallContext, Toolchain } from '../types';
 import { ANDROID_SDK_DIR, LINK_ANDROID_SDK } from './flutter';
@@ -18,7 +18,7 @@ export async function latestCmdlineTools(ic: InstallContext): Promise<string> {
   let reason: string;
   try {
     const res = await ic.fetch(STUDIO_URL, {
-      headers: { 'User-Agent': 'linux-toolchain' },
+      headers: { 'User-Agent': 'dev-toolchain' },
       signal: AbortSignal.timeout(15_000),
     });
     if (res.ok) {
