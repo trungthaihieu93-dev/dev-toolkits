@@ -3,6 +3,9 @@ export const coreName = '@dev-toolchain/core';
 
 export * from './context';
 export * from './logger';
+export * from './platform';
+export * from './powershell';
 export * from './runner';
 export * from './shell';
 export * from './system';
+export * from './windows-runner';

@@ -3,6 +3,7 @@ import type { Context } from './context';
 import { USER_ENV } from './context';
 import {
   DryRunRunner,
+  PosixRunner,
   ProcessRunner,
   RecordingRunner,
   StepError,
@@ -207,7 +208,7 @@ describe('sanitizeEnv', () => {
   };
 
   it('drops npm-injected variables and package-binary PATH entries', () => {
-    expect(sanitizeEnv(npxEnv)).toEqual({
+    expect(sanitizeEnv(npxEnv, 'linux')).toEqual({
       HOME: '/home/alice',
       BUN_INSTALL: '/home/alice/.bun',
       NVM_DIR: '/home/alice/.nvm',
@@ -222,10 +223,10 @@ describe('sanitizeEnv', () => {
 
   it('does not mutate its input and keeps a clean env as is', () => {
     const before = { ...npxEnv };
-    sanitizeEnv(npxEnv);
+    sanitizeEnv(npxEnv, 'linux');
     expect(npxEnv).toEqual(before);
     const clean = { HOME: '/root', PATH: '/usr/sbin:/usr/bin' };
-    expect(sanitizeEnv(clean)).toEqual(clean);
+    expect(sanitizeEnv(clean, 'linux')).toEqual(clean);
   });
 
   it('is passed to every spawned process, as root and as a user', async () => {
@@ -244,7 +245,7 @@ describe('sanitizeEnv', () => {
     asUser.close();
     // root: bash, runuser; user: sudo -v, sudo bash, bash
     expect(envs).toHaveLength(5);
-    for (const env of envs) expect(env).toEqual(sanitizeEnv(npxEnv));
+    for (const env of envs) expect(env).toEqual(sanitizeEnv(npxEnv, 'linux'));
   });
 
   it('defaults to the sanitized process environment', async () => {
@@ -255,7 +256,7 @@ describe('sanitizeEnv', () => {
       return base(cmd, args, o);
     };
     await new ProcessRunner(root, { spawn }).asRoot('true', 'r');
-    expect(env).toEqual(sanitizeEnv(process.env));
+    expect(env).toEqual(sanitizeEnv(process.env, 'linux'));
   });
 });
 
@@ -296,7 +297,54 @@ describe('ProcessRunner failures', () => {
   });
 });
 
+describe('PosixRunner on macOS', () => {
+  it('runs user steps as root through sudo -u (there is no runuser)', async () => {
+    const { spawn, calls } = fakeSpawn();
+    const mac: Context = { isRoot: true, user: 'alice', home: '/Users/alice' };
+    await new PosixRunner(mac, { spawn, os: 'macos' }).asUser('echo hi', 'g');
+    expect(calls).toEqual([
+      {
+        command: 'sudo',
+        args: [
+          '-u',
+          'alice',
+          '-H',
+          '--',
+          'env',
+          'HOME=/Users/alice',
+          'USER=alice',
+          'LOGNAME=alice',
+          'bash',
+          '-lc',
+          userScript('echo hi'),
+        ],
+        stdio: 'inherit',
+      },
+    ]);
+  });
+});
+
+describe('StepError', () => {
+  it('uses an explicit reason over the exit code', () => {
+    expect(new StepError('x', null, { reason: 'needs admin' }).message).toBe(
+      'step failed: x (needs admin)',
+    );
+  });
+});
+
 describe('DryRunRunner', () => {
+  it('prints a PowerShell header once for Windows scripts', async () => {
+    let out = '';
+    const runner = new DryRunRunner(
+      { write: (s: string) => (out += s) },
+      { shell: 'powershell' },
+    );
+    await runner.asUser('Write-Output 1', 'a');
+    await runner.asRoot('Write-Output 2', 'b');
+    expect(out.match(/# shell: powershell/g)).toHaveLength(1);
+    expect(out.endsWith('[root] b\nWrite-Output 2\n\n')).toBe(true);
+  });
+
   it('prints labelled scripts and runs nothing', async () => {
     let out = '';
     const runner = new DryRunRunner({ write: (s: string) => (out += s) });
