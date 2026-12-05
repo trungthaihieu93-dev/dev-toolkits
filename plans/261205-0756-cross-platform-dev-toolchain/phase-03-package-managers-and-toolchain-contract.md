@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Package managers and toolchain contract"
-status: pending
+status: completed
 priority: P1
 effort: "12h"
 dependencies: [2]
@@ -93,3 +93,11 @@ These amendments come from `reports/red-team-review.md`. Where they conflict wit
 - **needsAdmin can't drift.** A catalog test runs each Windows installer with a `RecordingRunner` for every add-on combination and asserts "has root calls" ⇔ `needsAdmin(choices)`.
 - **addUserPath.** Read the raw user Path with `[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment').GetValue('Path', $null, 'DoNotExpandEnvironmentNames')` and write it back as `REG_EXPAND_SZ`. Never use `SetEnvironmentVariable` for Path, because it rewrites `%VAR%` entries as fixed paths. Broadcast `WM_SETTINGCHANGE` through a setx-equivalent call (`SetEnvironmentVariable` on a dummy variable, or P/Invoke `SendMessageTimeout`).
 - **github-release on macOS.** Use `shasum -a 256` (always present) instead of `sha256sum`.
+
+## Implementation notes
+- The split was scripted: each `toolchains/<id>.ts` was moved with `git mv` to `installers/linux/<id>.ts` and keeps everything except the metadata, which now lives in a new `toolchains/<id>.ts` (`ToolchainSpec`). The snapshots moved unchanged (0 changed lines), and the Linux dry-run stayed byte-identical.
+- `Toolchain` (built by `defineToolchain` in `define-toolchain.ts`) keeps `install`/`isPresent` as dispatchers to the installer of the target OS, and adds `installers`, `platforms` and `needsAdmin(os, choices)`. The CLI still calls `toolchain.install(ic, choices)`.
+- Options can also carry `platforms` (needed for the Linux-only docker `group` confirm), not only choices. Annotated from the matrix: java `jenv` add-on, cpp `gcc` and `make`, pyenv `pyenv-virtualenv` (Linux and macOS), docker `group` (Linux).
+- `InstallDeps.detectPlatform()` replaces `InstallDeps.platform`; the CLI still refuses non-Linux until phase 7.
+- The macOS checksum check uses `shasum -a 256 -c -s` (`--status`); `-s` exists on every macOS shasum, so it does not depend on `--quiet`.
+- Verified live on Windows: `addUserPath` against a throwaway HKCU key keeps `%USERPROFILE%` entries unexpanded as `REG_EXPAND_SZ`, and `installGithubBinaryWindows` installs a verified zip and refuses a checksum mismatch (downloads stubbed with local files).
