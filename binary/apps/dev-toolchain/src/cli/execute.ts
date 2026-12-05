@@ -3,6 +3,7 @@ import {
   aptInstall,
   type Context,
   type Logger,
+  type Platform,
   type Runner,
   type TextSink,
 } from '@dev-toolchain/core';
@@ -38,6 +39,7 @@ export interface ExecutionResult {
 export interface ExecuteDeps {
   runner: Runner;
   ctx: Context;
+  platform: Platform;
   logger: Logger;
   fetch?: InstallContextInit['fetch'];
   exists?: InstallContextInit['exists'];
@@ -129,6 +131,7 @@ export async function executePlan(
     const ic = createInstallContext({
       runner: deps.runner,
       ctx: deps.ctx,
+      platform: deps.platform,
       logger: deps.logger,
       yes,
       fetch: deps.fetch,

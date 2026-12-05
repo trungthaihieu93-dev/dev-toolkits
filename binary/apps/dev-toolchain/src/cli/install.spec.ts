@@ -4,7 +4,11 @@ import {
   DryRunRunner,
   RecordingRunner,
 } from '@dev-toolchain/core';
-import type { Toolchain } from '@dev-toolchain/toolchains';
+import {
+  defineToolchain,
+  testPlatforms,
+  type Toolchain,
+} from '@dev-toolchain/toolchains';
 import { spyCatalog, testCtx, testDeps } from '../testing/helpers';
 import { RELOGIN_NOTE } from './execute';
 import { BUN_TOOLS_NEEDS_BUN, NO_TTY_MESSAGE, runInstall } from './install';
@@ -209,16 +213,20 @@ describe('runInstall: Android SDK licenses', () => {
 });
 
 function fakeToolchain(id: string, warn = false): Toolchain {
-  return {
+  const spec = {
     id,
     label: id.toUpperCase(),
     description: `${id} for tests`,
     options: [],
-    async install(ic) {
-      if (warn) ic.warn(`${id} add-on failed`);
-      await ic.runner.asRoot(`echo ${id}`, `${id} step`);
-    },
   };
+  return defineToolchain(spec, {
+    linux: {
+      async install(ic) {
+        if (warn) ic.warn(`${id} add-on failed`);
+        await ic.runner.asRoot(`echo ${id}`, `${id} step`);
+      },
+    },
+  });
 }
 
 describe('runInstall: execution', () => {
@@ -304,7 +312,7 @@ describe('runInstall: execution', () => {
   });
 
   it('refuses non-Linux platforms', async () => {
-    const deps = testDeps({ platform: 'darwin' });
+    const deps = testDeps({ detectPlatform: () => testPlatforms.macos });
     expect(await runInstall(config(['go']), deps)).toBe(1);
     expect(deps.err.text).toContain('only runs on Linux');
     expect(deps.runner.calls).toEqual([]);

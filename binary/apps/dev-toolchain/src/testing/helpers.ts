@@ -6,6 +6,7 @@ import {
 } from '@dev-toolchain/core';
 import {
   catalog,
+  testPlatforms,
   type Choices,
   type Toolchain,
 } from '@dev-toolchain/toolchains';
@@ -129,7 +130,7 @@ export function testDeps(overrides: Partial<ProgramDeps> = {}): ProgramDeps & {
   const prompts = new ScriptedPrompts();
   const base: InstallDeps & { err: BufferSink } = {
     catalog,
-    platform: 'linux',
+    detectPlatform: () => testPlatforms.apt,
     tty: false,
     prompts,
     out,

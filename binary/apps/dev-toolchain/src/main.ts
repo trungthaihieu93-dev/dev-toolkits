@@ -1,4 +1,5 @@
 import {
+  detectPlatform,
   DryRunRunner,
   hasApt,
   hasCommand,
@@ -12,7 +13,7 @@ import { inquirerPrompts } from './cli/prompts';
 
 run(process.argv.slice(2), {
   catalog,
-  platform: process.platform,
+  detectPlatform: () => detectPlatform(),
   tty: Boolean(process.stdin.isTTY && process.stdout.isTTY),
   prompts: inquirerPrompts,
   out: process.stdout,

@@ -1,3 +1,4 @@
+import { testPlatforms } from '../../testing/platforms';
 import { spawnSync } from 'node:child_process';
 import {
   RecordingRunner,
@@ -5,10 +6,11 @@ import {
   userScript,
   type Logger,
 } from '@dev-toolchain/core';
-import { createInstallContext } from '../install-context';
-import { defaultsFor, mergeChoices } from '../options';
-import type { Choices } from '../types';
-import { GOLANGCI_LINT_FALLBACK_TAG, go } from './go';
+import { createInstallContext } from '../../install-context';
+import { defaultsFor, mergeChoices } from '../../options';
+import type { Choices } from '../../types';
+import { GOLANGCI_LINT_FALLBACK_TAG, goLinux } from './go';
+import { go } from '../../toolchains/go';
 
 const hasBash = spawnSync('bash', ['--version']).status === 0;
 const ctx = { isRoot: true, user: 'alice', home: '/home/alice' };
@@ -37,6 +39,7 @@ function run(
   const runner = new RecordingRunner(new Set(opts.fail ?? []));
   const fetchFn = releaseFetch('tag' in opts ? opts.tag : 'v2.20.1');
   const ic = createInstallContext({
+    platform: testPlatforms.apt,
     runner,
     ctx,
     logger,
@@ -48,7 +51,7 @@ function run(
     runner,
     ic,
     fetchFn,
-    done: go.install(ic, mergeChoices(defaultsFor(go), overrides)),
+    done: goLinux.install(ic, mergeChoices(defaultsFor(go), overrides)),
   };
 }
 

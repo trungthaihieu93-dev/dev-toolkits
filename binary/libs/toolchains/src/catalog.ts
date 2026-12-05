@@ -1,3 +1,8 @@
+import type { Os } from '@dev-toolchain/core';
+import { defineToolchain } from './define-toolchain';
+import { linuxInstallers } from './installers/linux';
+import { macosInstallers } from './installers/macos';
+import { windowsInstallers } from './installers/windows';
 import { android } from './toolchains/android';
 import { bunTools } from './toolchains/bun-tools';
 import { claude } from './toolchains/claude';
@@ -11,10 +16,10 @@ import { nvmBun } from './toolchains/nvm-bun';
 import { pyenv } from './toolchains/pyenv';
 import { python } from './toolchains/python';
 import { rust } from './toolchains/rust';
-import type { Toolchain } from './types';
+import type { Installer, Toolchain, ToolchainSpec } from './types';
 
-/** All toolchains, in install order (same order as install-toolchains.sh). */
-export const catalog: readonly Toolchain[] = [
+/** All toolchain metadata, in install order (same order as install-toolchains.sh). */
+const SPECS: readonly ToolchainSpec[] = [
   nvmBun,
   bunTools,
   go,
@@ -30,6 +35,36 @@ export const catalog: readonly Toolchain[] = [
   claude,
 ];
 
+const REGISTRIES: Record<Os, Readonly<Record<string, Installer>>> = {
+  linux: linuxInstallers,
+  macos: macosInstallers,
+  windows: windowsInstallers,
+};
+
+function installersFor(id: string): Partial<Record<Os, Installer>> {
+  const result: Partial<Record<Os, Installer>> = {};
+  for (const [os, registry] of Object.entries(REGISTRIES) as [
+    Os,
+    Readonly<Record<string, Installer>>,
+  ][]) {
+    if (registry[id]) result[os] = registry[id];
+  }
+  return result;
+}
+
+/** All toolchains, in install order, each with its per-OS installers. */
+export const catalog: readonly Toolchain[] = SPECS.map((spec) =>
+  defineToolchain(spec, installersFor(spec.id)),
+);
+
 export function getToolchain(id: string): Toolchain | undefined {
   return catalog.find((t) => t.id === id);
+}
+
+/** Toolchains that have an installer for `os`, in install order. */
+export function catalogFor(
+  os: Os,
+  toolchains: readonly Toolchain[] = catalog,
+): Toolchain[] {
+  return toolchains.filter((t) => t.platforms.includes(os));
 }

@@ -1,3 +1,4 @@
+import { testPlatforms } from '../../testing/platforms';
 import { spawnSync } from 'node:child_process';
 import {
   RecordingRunner,
@@ -5,10 +6,11 @@ import {
   userScript,
   type Logger,
 } from '@dev-toolchain/core';
-import { createInstallContext } from '../install-context';
-import { defaultsFor, mergeChoices } from '../options';
-import type { Choices } from '../types';
-import { cpp, cppPackages } from './cpp';
+import { createInstallContext } from '../../install-context';
+import { defaultsFor, mergeChoices } from '../../options';
+import type { Choices } from '../../types';
+import { cppPackages, cppLinux } from './cpp';
+import { cpp } from '../../toolchains/cpp';
 
 const hasBash = spawnSync('bash', ['--version']).status === 0;
 const logger: Logger = {
@@ -52,6 +54,7 @@ async function run(
 ) {
   const runner = new RecordingRunner(new Set(opts.fail ?? []));
   const ic = createInstallContext({
+    platform: testPlatforms.apt,
     runner,
     ctx,
     logger,
@@ -60,7 +63,7 @@ async function run(
     fetch: (() =>
       Promise.reject(new Error('no network in tests'))) as typeof fetch,
   });
-  await cpp.install(ic, mergeChoices(defaultsFor(cpp), overrides));
+  await cppLinux.install(ic, mergeChoices(defaultsFor(cpp), overrides));
   return { calls: runner.calls, warnings: ic.warnings };
 }
 

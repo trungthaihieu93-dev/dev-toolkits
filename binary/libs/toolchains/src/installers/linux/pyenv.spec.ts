@@ -1,3 +1,4 @@
+import { testPlatforms } from '../../testing/platforms';
 import { spawnSync } from 'node:child_process';
 import {
   RecordingRunner,
@@ -5,10 +6,11 @@ import {
   userScript,
   type Logger,
 } from '@dev-toolchain/core';
-import { createInstallContext } from '../install-context';
-import { defaultsFor, mergeChoices } from '../options';
-import type { Choices } from '../types';
-import { pyenv } from './pyenv';
+import { createInstallContext } from '../../install-context';
+import { defaultsFor, mergeChoices } from '../../options';
+import type { Choices } from '../../types';
+import { pyenvLinux } from './pyenv';
+import { pyenv } from '../../toolchains/pyenv';
 
 const hasBash = spawnSync('bash', ['--version']).status === 0;
 const ctx = { isRoot: true, user: 'alice', home: '/home/alice' };
@@ -28,6 +30,7 @@ function run(
   const runner = new RecordingRunner(new Set(opts.fail ?? []));
   const apt = opts.apt ?? true;
   const ic = createInstallContext({
+    platform: testPlatforms.apt,
     runner,
     ctx,
     logger,
@@ -38,7 +41,7 @@ function run(
   return {
     runner,
     ic,
-    done: pyenv.install(ic, mergeChoices(defaultsFor(pyenv), overrides)),
+    done: pyenvLinux.install(ic, mergeChoices(defaultsFor(pyenv), overrides)),
   };
 }
 

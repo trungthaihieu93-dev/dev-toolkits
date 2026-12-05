@@ -1,7 +1,9 @@
+import { testPlatforms } from '../../testing/platforms';
 import { spawnSync } from 'node:child_process';
 import { RecordingRunner, userScript, type Logger } from '@dev-toolchain/core';
-import { createInstallContext } from '../install-context';
-import { claude } from './claude';
+import { createInstallContext } from '../../install-context';
+import { claudeLinux } from './claude';
+import { claude } from '../../toolchains/claude';
 
 const hasBash = spawnSync('bash', ['--version']).status === 0;
 const logger: Logger = {
@@ -13,6 +15,7 @@ const logger: Logger = {
 async function run(fail: string[] = []) {
   const runner = new RecordingRunner(new Set(fail));
   const ic = createInstallContext({
+    platform: testPlatforms.apt,
     runner,
     ctx: { isRoot: true, user: 'alice', home: '/home/alice' },
     logger,
@@ -21,7 +24,7 @@ async function run(fail: string[] = []) {
     fetch: (() =>
       Promise.reject(new Error('no network in tests'))) as typeof fetch,
   });
-  await claude.install(ic, {});
+  await claudeLinux.install(ic, {});
   return runner.calls;
 }
 

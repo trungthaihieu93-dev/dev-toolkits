@@ -1,3 +1,4 @@
+import { testPlatforms } from '../../testing/platforms';
 import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
@@ -10,10 +11,11 @@ import {
 import { machine, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { RecordingRunner, type Logger } from '@dev-toolchain/core';
-import { createInstallContext } from '../install-context';
-import { defaultsFor, mergeChoices } from '../options';
-import type { Choices } from '../types';
-import { android, CMDLINE_TOOLS_FALLBACK, LICENSE_ERROR } from './android';
+import { createInstallContext } from '../../install-context';
+import { defaultsFor, mergeChoices } from '../../options';
+import type { Choices } from '../../types';
+import { CMDLINE_TOOLS_FALLBACK, LICENSE_ERROR, androidLinux } from './android';
+import { android } from '../../toolchains/android';
 
 const hasBash = (() => {
   try {
@@ -46,6 +48,7 @@ function setup(
   const runner = new RecordingRunner(new Set(opts.fail ?? []));
   const urls: string[] = [];
   const ic = createInstallContext({
+    platform: testPlatforms.apt,
     runner,
     ctx: { isRoot: true, user: 'alice', home: '/home/alice' },
     logger: silent,
@@ -61,7 +64,7 @@ function setup(
 }
 
 const run = (ic: ReturnType<typeof setup>['ic'], overrides: Choices = {}) =>
-  android.install(ic, mergeChoices(defaultsFor(android), overrides));
+  androidLinux.install(ic, mergeChoices(defaultsFor(android), overrides));
 
 function expectValidBash(runner: RecordingRunner) {
   if (!hasBash) return;

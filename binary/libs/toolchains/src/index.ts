@@ -3,8 +3,10 @@ export const toolchainsName = '@dev-toolchain/toolchains';
 
 export * from './types';
 export * from './catalog';
+export * from './define-toolchain';
 export * from './options';
 export * from './selection';
 export * from './github-release';
 export * from './install-context';
-export { LICENSE_ERROR } from './toolchains/android';
+export { testPlatforms } from './testing/platforms';
+export { LICENSE_ERROR } from './installers/linux/android';

@@ -1,9 +1,15 @@
+import { testPlatforms } from '../../testing/platforms';
 import { execFileSync } from 'node:child_process';
 import { RecordingRunner, type Logger } from '@dev-toolchain/core';
-import { createInstallContext } from '../install-context';
-import { defaultsFor, mergeChoices } from '../options';
-import type { Choices } from '../types';
-import { GRADLE_FALLBACK_VERSION, gradleInstallScript, java } from './java';
+import { createInstallContext } from '../../install-context';
+import { defaultsFor, mergeChoices } from '../../options';
+import type { Choices } from '../../types';
+import {
+  GRADLE_FALLBACK_VERSION,
+  gradleInstallScript,
+  javaLinux,
+} from './java';
+import { java } from '../../toolchains/java';
 
 const hasBash = (() => {
   try {
@@ -38,6 +44,7 @@ function setup(
       : json({ version: '9.3.1', downloadUrl: 'ignored' });
   }) as typeof fetch;
   const ic = createInstallContext({
+    platform: testPlatforms.apt,
     runner,
     ctx: { isRoot: true, user: 'alice', home: '/home/alice' },
     logger: silent,
@@ -49,7 +56,7 @@ function setup(
 }
 
 const run = (ic: ReturnType<typeof setup>['ic'], overrides: Choices = {}) =>
-  java.install(ic, mergeChoices(defaultsFor(java), overrides));
+  javaLinux.install(ic, mergeChoices(defaultsFor(java), overrides));
 
 function expectValidBash(runner: RecordingRunner) {
   if (!hasBash) return;

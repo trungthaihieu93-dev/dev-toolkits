@@ -1,10 +1,12 @@
 import { existsSync, readdirSync } from 'node:fs';
-import type { Context, Logger, Runner } from '@dev-toolchain/core';
+import type { Context, Logger, Platform, Runner } from '@dev-toolchain/core';
 import type { InstallContext } from './types';
 
 export interface InstallContextInit {
   runner: Runner;
   ctx: Context;
+  /** OS, arch and package manager the installers target. */
+  platform: Platform;
   logger: Logger;
   yes?: boolean;
   fetch?: typeof fetch;
@@ -26,6 +28,7 @@ export function createInstallContext(init: InstallContextInit): InstallContext {
   return {
     runner: init.runner,
     ctx: init.ctx,
+    platform: init.platform,
     logger: init.logger,
     yes: init.yes ?? false,
     fetch: init.fetch ?? fetch,

@@ -1,16 +1,8 @@
-import type { Toolchain } from '../types';
+import type { ToolchainSpec } from '../types';
 
-/** No options: native installer, latest release, as the target user. */
-export const claude: Toolchain = {
+export const claude: ToolchainSpec = {
   id: 'claude',
   label: 'Claude Code CLI',
   description: 'native installer, latest release',
   options: [],
-  async install(ic) {
-    ic.logger.log('Installing Claude Code (native installer, latest)');
-    await ic.runner.asUser(
-      'curl -fsSL https://claude.ai/install.sh | bash; claude --version',
-      'claude: native installer',
-    );
-  },
 };

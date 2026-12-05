@@ -1,5 +1,13 @@
 import { catalog as defaultCatalog } from './catalog';
-import type { ChoiceValue, Choices, Option, Toolchain } from './types';
+import type { Os } from '@dev-toolchain/core';
+import type {
+  Choice,
+  ChoiceValue,
+  Choices,
+  Option,
+  Toolchain,
+  ToolchainSpec,
+} from './types';
 
 const TRUE_WORDS = new Set(['true', 'yes', 'y', 'on', '1']);
 const FALSE_WORDS = new Set(['false', 'no', 'n', 'off', '0']);
@@ -100,10 +108,40 @@ export function parseOpts(
   return result;
 }
 
-/** Default choices of a toolchain (fresh copies, safe to mutate). */
-export function defaultsFor(toolchain: Toolchain): Choices {
+/** True when `choice` is offered on `os` (always, without an os). */
+export function choiceAvailable(choice: Choice, os?: Os): boolean {
+  return !os || !choice.platforms || choice.platforms.includes(os);
+}
+
+/**
+ * The toolchain's options as `os` offers them: unavailable choices removed,
+ * a select default that is unavailable replaced by the first available
+ * choice, multi defaults filtered. Without `os`, the options unchanged.
+ */
+export function optionsFor(toolchain: ToolchainSpec, os?: Os): Option[] {
+  if (!os) return toolchain.options;
+  return toolchain.options.map((option): Option => {
+    if (option.kind === 'confirm') return option;
+    const choices = option.choices.filter((c) => choiceAvailable(c, os));
+    const values = choices.map((c) => c.value);
+    if (option.kind === 'select') {
+      const fallback = values.includes(option.default)
+        ? option.default
+        : (values[0] ?? option.default);
+      return { ...option, choices, default: fallback };
+    }
+    return {
+      ...option,
+      choices,
+      default: option.default.filter((d) => values.includes(d)),
+    };
+  });
+}
+
+/** Default choices of a toolchain on `os` (fresh copies, safe to mutate). */
+export function defaultsFor(toolchain: ToolchainSpec, os?: Os): Choices {
   const choices: Choices = {};
-  for (const option of toolchain.options) {
+  for (const option of optionsFor(toolchain, os)) {
     choices[option.key] = Array.isArray(option.default)
       ? [...option.default]
       : option.default;

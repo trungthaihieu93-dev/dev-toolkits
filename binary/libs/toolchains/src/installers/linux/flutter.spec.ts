@@ -1,9 +1,11 @@
+import { testPlatforms } from '../../testing/platforms';
 import { execFileSync } from 'node:child_process';
 import { RecordingRunner, type Logger } from '@dev-toolchain/core';
-import { createInstallContext } from '../install-context';
-import { defaultsFor, mergeChoices } from '../options';
-import type { Choices } from '../types';
-import { flutter } from './flutter';
+import { createInstallContext } from '../../install-context';
+import { defaultsFor, mergeChoices } from '../../options';
+import type { Choices } from '../../types';
+import { flutterLinux } from './flutter';
+import { flutter } from '../../toolchains/flutter';
 
 const hasBash = (() => {
   try {
@@ -28,6 +30,7 @@ function setup(
   if (opts.apt !== false) existing.add('/usr/bin/apt-get');
   if (opts.present) existing.add('/opt/flutter/.git');
   const ic = createInstallContext({
+    platform: testPlatforms.apt,
     runner,
     ctx: { isRoot: true, user: 'alice', home: '/home/alice' },
     logger: silent,
@@ -40,7 +43,7 @@ function setup(
 }
 
 const run = (ic: ReturnType<typeof setup>['ic'], overrides: Choices = {}) =>
-  flutter.install(ic, mergeChoices(defaultsFor(flutter), overrides));
+  flutterLinux.install(ic, mergeChoices(defaultsFor(flutter), overrides));
 
 function expectValidBash(runner: RecordingRunner) {
   if (!hasBash) return;

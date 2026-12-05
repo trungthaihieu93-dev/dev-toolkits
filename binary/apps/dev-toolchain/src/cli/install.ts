@@ -3,6 +3,7 @@ import {
   ContextUsageError,
   type Context,
   type Logger,
+  type Platform,
   type Runner,
   type TextSink,
 } from '@dev-toolchain/core';
@@ -36,7 +37,8 @@ export type ClosableRunner = Runner & { close?(): void };
 /** Everything runInstall touches outside its arguments; main.ts wires the real ones. */
 export interface InstallDeps {
   catalog: readonly Toolchain[];
-  platform: NodeJS.Platform;
+  /** OS, arch and package manager of this machine; throws on an unsupported system. */
+  detectPlatform(): Platform;
   /** stdin and stdout are both TTYs. */
   tty: boolean;
   prompts: PromptFns;
@@ -146,6 +148,7 @@ async function selectionError(
 async function runSelected(
   config: RunConfig,
   deps: InstallDeps,
+  platform: Platform,
   ctx: Context,
   runner: ClosableRunner,
 ): Promise<number> {
@@ -170,6 +173,7 @@ async function runSelected(
   const probes = createInstallContext({
     runner,
     ctx,
+    platform,
     logger,
     fetch: deps.fetch,
     exists: deps.exists,
@@ -239,6 +243,7 @@ async function runSelected(
   const result = await executePlan(plan, {
     runner,
     ctx,
+    platform,
     logger,
     fetch: deps.fetch,
     exists: deps.exists,
@@ -254,9 +259,16 @@ export async function runInstall(
   deps: InstallDeps,
 ): Promise<number> {
   const { logger } = deps;
-  if (deps.platform !== 'linux') {
+  let platform: Platform;
+  try {
+    platform = deps.detectPlatform();
+  } catch (error) {
+    logger.error(errorMessage(error));
+    return EXIT.failed;
+  }
+  if (platform.os !== 'linux') {
     logger.error(
-      `dev-toolchain only runs on Linux (Debian/Ubuntu); this is ${deps.platform}`,
+      `dev-toolchain only runs on Linux (Debian/Ubuntu); this is ${platform.os}`,
     );
     return EXIT.failed;
   }
@@ -276,7 +288,7 @@ export async function runInstall(
 
   const runner = deps.createRunner(ctx, config.dryRun);
   try {
-    return await runSelected(config, deps, ctx, runner);
+    return await runSelected(config, deps, platform, ctx, runner);
   } finally {
     runner.close?.();
   }

@@ -1,9 +1,11 @@
+import { testPlatforms } from '../../testing/platforms';
 import { execFileSync } from 'node:child_process';
 import { RecordingRunner, type Logger } from '@dev-toolchain/core';
-import { createInstallContext } from '../install-context';
-import { defaultsFor, mergeChoices } from '../options';
-import type { Choices } from '../types';
-import { jenv } from './jenv';
+import { createInstallContext } from '../../install-context';
+import { defaultsFor, mergeChoices } from '../../options';
+import type { Choices } from '../../types';
+import { jenvLinux } from './jenv';
+import { jenv } from '../../toolchains/jenv';
 
 const hasBash = (() => {
   try {
@@ -23,6 +25,7 @@ const silent: Logger = {
 function setup(fail: string[] = []) {
   const runner = new RecordingRunner(new Set(fail));
   const ic = createInstallContext({
+    platform: testPlatforms.apt,
     runner,
     ctx: { isRoot: false, user: 'alice', home: '/home/alice' },
     logger: silent,
@@ -35,7 +38,7 @@ function setup(fail: string[] = []) {
 }
 
 const run = (ic: ReturnType<typeof setup>['ic'], overrides: Choices = {}) =>
-  jenv.install(ic, mergeChoices(defaultsFor(jenv), overrides));
+  jenvLinux.install(ic, mergeChoices(defaultsFor(jenv), overrides));
 
 function expectValidBash(runner: RecordingRunner) {
   if (!hasBash) return;

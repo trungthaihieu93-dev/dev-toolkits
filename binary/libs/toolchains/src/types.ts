@@ -1,10 +1,18 @@
-import type { Context, Logger, Runner } from '@dev-toolchain/core';
+import type {
+  Context,
+  Logger,
+  Os,
+  Platform,
+  Runner,
+} from '@dev-toolchain/core';
 
 /** One selectable value of a select/multi option. */
 export interface Choice {
   value: string;
   label: string;
   hint?: string;
+  /** Platforms offering this choice; absent = every platform of its toolchain. */
+  platforms?: Os[];
 }
 
 export interface SelectOption {
@@ -44,6 +52,8 @@ export type Choices = Record<string, ChoiceValue>;
 /** Read-only system probes used before and during installation. Injectable for tests. */
 export interface Probes {
   ctx: Context;
+  /** Where the installers run: OS, arch, package manager. */
+  platform: Platform;
   /** True if `path` exists (file or directory). */
   exists(path: string): boolean;
   /** Entry names of a directory; [] when it is missing or unreadable. */
@@ -63,17 +73,37 @@ export interface InstallContext extends Probes {
   fetch: typeof fetch;
 }
 
-export interface Toolchain {
+/** OS-independent description of a toolchain: what the menus, --opt and docs show. */
+export interface ToolchainSpec {
   /** Stable id, identical to install-toolchains.sh. */
   id: string;
   label: string;
   description: string;
   /** Components this one needs; auto-added unless already present (see resolveSelection). */
   requires?: string[];
-  /** True when this component is already installed, so `requires` need not add it. */
-  isPresent?(probes: Probes): Promise<boolean> | boolean;
-  /** Add-on value -> component id it selects (e.g. flutter `android-sdk` -> `android`). */
+  /** Add-on value -> component id it selects (e.g. flutter `android-sdk` -> android). */
   addonImplies?: Record<string, string>;
   options: Option[];
+}
+
+/** How one OS installs a toolchain. */
+export interface Installer {
   install(ic: InstallContext, choices: Choices): Promise<void>;
+  /** True when this component is already installed, so `requires` need not add it. */
+  isPresent?(probes: Probes): Promise<boolean> | boolean;
+  /** Windows: true when these choices need an elevated terminal (checked before any step runs). */
+  needsAdmin?(choices: Choices): boolean;
+}
+
+/** A toolchain with its per-OS installers; built by defineToolchain. */
+export interface Toolchain extends ToolchainSpec {
+  installers: Readonly<Partial<Record<Os, Installer>>>;
+  /** OSes with an installer, in ALL_OS order. */
+  platforms: readonly Os[];
+  /** Install with the installer of ic.platform.os; throws when there is none. */
+  install(ic: InstallContext, choices: Choices): Promise<void>;
+  /** Presence check of the probes' OS; false without one. */
+  isPresent(probes: Probes): Promise<boolean>;
+  /** Whether these choices need elevation on `os`. */
+  needsAdmin(os: Os, choices: Choices): boolean;
 }

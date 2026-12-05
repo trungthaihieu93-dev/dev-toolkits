@@ -36,8 +36,7 @@ export async function resolveSelection(
   const notes: string[] = [];
   const presence = new Map<string, boolean>();
   const isPresent = async (t: Toolchain): Promise<boolean> => {
-    if (!presence.has(t.id))
-      presence.set(t.id, t.isPresent ? await t.isPresent(probes) : false);
+    if (!presence.has(t.id)) presence.set(t.id, await t.isPresent(probes));
     return presence.get(t.id) === true;
   };
 
@@ -47,9 +46,10 @@ export async function resolveSelection(
     changed = false;
     for (const t of catalog) {
       if (!selected.has(t.id)) continue;
-      const addons = mergeChoices(defaultsFor(t), choicesById.get(t.id))[
-        'addons'
-      ];
+      const addons = mergeChoices(
+        defaultsFor(t, probes.platform.os),
+        choicesById.get(t.id),
+      )['addons'];
       for (const [addon, target] of Object.entries(t.addonImplies ?? {})) {
         if (
           Array.isArray(addons) &&

@@ -1,9 +1,11 @@
+import { testPlatforms } from '../../testing/platforms';
 import { spawnSync } from 'node:child_process';
 import { RecordingRunner, rootScript, type Logger } from '@dev-toolchain/core';
-import { createInstallContext } from '../install-context';
-import { defaultsFor, mergeChoices } from '../options';
-import type { Choices } from '../types';
-import { docker, dockerDeps, dockerRepoTarget } from './docker';
+import { createInstallContext } from '../../install-context';
+import { defaultsFor, mergeChoices } from '../../options';
+import type { Choices } from '../../types';
+import { dockerDeps, dockerRepoTarget, dockerLinux } from './docker';
+import { docker } from '../../toolchains/docker';
 
 const hasBash = spawnSync('bash', ['--version']).status === 0;
 const logger: Logger = {
@@ -57,6 +59,7 @@ async function run(overrides: Choices = {}, opts: RunOpts = {}) {
   const runner = new RecordingRunner(new Set(opts.fail ?? []));
   const net = fakeFetch(opts.offline);
   const ic = createInstallContext({
+    platform: testPlatforms.apt,
     runner,
     ctx: { isRoot: true, user: 'alice', home: '/home/alice' },
     logger,
@@ -66,7 +69,7 @@ async function run(overrides: Choices = {}, opts: RunOpts = {}) {
       (p === '/run/systemd/system' && opts.systemd !== false),
     listDir: () => [],
   });
-  await docker.install(ic, mergeChoices(defaultsFor(docker), overrides));
+  await dockerLinux.install(ic, mergeChoices(defaultsFor(docker), overrides));
   return { calls: runner.calls, warnings: ic.warnings, urls: net.urls };
 }
 
@@ -195,12 +198,13 @@ describe('docker', () => {
     vi.spyOn(dockerDeps, 'osRelease').mockReturnValue(UBUNTU);
     const runner = new RecordingRunner();
     const ic = createInstallContext({
+      platform: testPlatforms.apt,
       runner,
       ctx: { isRoot: true, user: "o'neil", home: '/home/oneil' },
       logger,
       exists: () => true,
     });
-    await docker.install(ic, { group: true, addons: [] });
+    await dockerLinux.install(ic, { group: true, addons: [] });
     expect(runner.calls[0]?.script).toContain(
       `usermod -aG docker 'o'\\''neil'`,
     );

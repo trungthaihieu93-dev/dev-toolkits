@@ -1,5 +1,7 @@
+import { testPlatforms } from './testing/platforms';
 import { resolveSelection } from './selection';
-import type { Choices, Probes, Toolchain } from './types';
+import { defineToolchain } from './define-toolchain';
+import type { Choices, Probes, Toolchain, ToolchainSpec } from './types';
 
 function probes(
   opts: { bun?: boolean; jdk?: boolean } = {},
@@ -8,6 +10,7 @@ function probes(
   return {
     calls,
     ctx: { isRoot: true, user: 'alice', home: '/home/alice' },
+    platform: testPlatforms.apt,
     exists: (path) => {
       calls.push(`exists ${path}`);
       return opts.bun === true && path === '/home/alice/.bun/bin/bun';
@@ -98,16 +101,13 @@ describe('resolveSelection', () => {
   });
 
   it('cascades through a custom catalog and reports bad requires', async () => {
-    const stub = {
-      label: 'x',
-      description: 'x',
-      options: [],
-      install: async () => undefined,
-    };
+    const stub = { label: 'x', description: 'x', options: [] };
+    const linuxOnly = (spec: ToolchainSpec) =>
+      defineToolchain(spec, { linux: { install: async () => undefined } });
     const custom: Toolchain[] = [
-      { ...stub, id: 'a' },
-      { ...stub, id: 'b', requires: ['a'] },
-      {
+      linuxOnly({ ...stub, id: 'a' }),
+      linuxOnly({ ...stub, id: 'b', requires: ['a'] }),
+      linuxOnly({
         ...stub,
         id: 'c',
         addonImplies: { extra: 'b' },
@@ -120,14 +120,14 @@ describe('resolveSelection', () => {
             default: ['extra'],
           },
         ],
-      },
+      }),
     ];
     expect((await resolveSelection(['c'], none, probes(), custom)).ids).toEqual(
       ['a', 'b', 'c'],
     );
     await expect(
       resolveSelection(['z'], none, probes(), [
-        { ...stub, id: 'z', requires: ['y'] },
+        linuxOnly({ ...stub, id: 'z', requires: ['y'] }),
       ]),
     ).rejects.toThrow('z requires unknown component y');
   });

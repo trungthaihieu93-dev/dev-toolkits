@@ -1,9 +1,11 @@
+import { testPlatforms } from '../../testing/platforms';
 import { spawnSync } from 'node:child_process';
 import { RecordingRunner, userScript, type Logger } from '@dev-toolchain/core';
-import { createInstallContext } from '../install-context';
-import { defaultsFor, mergeChoices } from '../options';
-import type { Choices } from '../types';
-import { nvmBun } from './nvm-bun';
+import { createInstallContext } from '../../install-context';
+import { defaultsFor, mergeChoices } from '../../options';
+import type { Choices } from '../../types';
+import { nvmBunLinux } from './nvm-bun';
+import { nvmBun } from '../../toolchains/nvm-bun';
 
 const hasBash = spawnSync('bash', ['--version']).status === 0;
 const ctx = { isRoot: true, user: 'alice', home: '/home/alice' };
@@ -18,6 +20,7 @@ const noFetch = (() =>
 function run(overrides: Choices = {}, failLabels: string[] = []) {
   const runner = new RecordingRunner(new Set(failLabels));
   const ic = createInstallContext({
+    platform: testPlatforms.apt,
     runner,
     ctx,
     logger,
@@ -28,7 +31,7 @@ function run(overrides: Choices = {}, failLabels: string[] = []) {
   return {
     runner,
     ic,
-    done: nvmBun.install(ic, mergeChoices(defaultsFor(nvmBun), overrides)),
+    done: nvmBunLinux.install(ic, mergeChoices(defaultsFor(nvmBun), overrides)),
   };
 }
 

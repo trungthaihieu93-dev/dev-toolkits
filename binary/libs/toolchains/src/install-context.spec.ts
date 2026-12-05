@@ -1,3 +1,4 @@
+import { testPlatforms } from './testing/platforms';
 import { RecordingRunner, type Logger } from '@dev-toolchain/core';
 import { createInstallContext } from './install-context';
 
@@ -12,6 +13,7 @@ describe('createInstallContext', () => {
       error: () => undefined,
     };
     const ic = createInstallContext({
+      platform: testPlatforms.apt,
       runner: new RecordingRunner(),
       ctx,
       logger,
@@ -30,6 +32,7 @@ describe('createInstallContext', () => {
       error: () => undefined,
     };
     const real = createInstallContext({
+      platform: testPlatforms.apt,
       runner: new RecordingRunner(),
       ctx,
       logger,
@@ -37,6 +40,7 @@ describe('createInstallContext', () => {
     expect(real.exists('/')).toBe(true);
     expect(real.listDir('/no/such/dir/dev-toolchain')).toEqual([]);
     const fake = createInstallContext({
+      platform: testPlatforms.apt,
       runner: new RecordingRunner(),
       ctx,
       logger,
