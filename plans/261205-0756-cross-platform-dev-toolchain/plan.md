@@ -41,7 +41,7 @@ All 13 toolchain ids keep working on Linux. On macOS all 13 are supported (Docke
 | 3 | [Package managers and toolchain contract](./phase-03-package-managers-and-toolchain-contract.md) | Completed |
 | 4 | [Linux distros: dnf and pacman](./phase-04-linux-distros-dnf-pacman.md) | Completed |
 | 5 | [macOS Homebrew installers](./phase-05-macos-homebrew-installers.md) | Pending |
-| 6 | [Windows winget installers](./phase-06-windows-winget-installers.md) | Pending |
+| 6 | [Windows winget installers](./phase-06-windows-winget-installers.md) | Completed |
 | 7 | [CLI integration](./phase-07-cli-integration.md) | Pending |
 | 8 | [td cross-platform](./phase-08-td-cross-platform.md) | Pending |
 | 9 | [CI matrix and release](./phase-09-ci-matrix-and-release.md) | Pending |

@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Windows winget installers"
-status: pending
+status: completed
 priority: P1
 effort: "18h"
 dependencies: [3]
@@ -54,3 +54,9 @@ These amendments come from `reports/red-team-review.md`. Where they conflict wit
 - **winget scope.** The probe records each package's installer scopes (`winget show --id X --scope user`). Packages that only have machine-wide installers are declared `scope: 'machine'`, which makes `needsAdmin` true for that choice. There is no fallback from user to machine scope at run time.
 - **nvm-windows.** `nvm use` needs admin, so `needsAdmin` is true for `nvm-bun` on Windows. There is no warn-and-continue path: a non-elevated run is refused before it starts, like every other admin step.
 - **Remote installer scripts** (`bun` `install.ps1`, uv, pyenv-win, claude) always run through `asUser`. In an elevated run they still execute elevated, and the review says so (see the phase 2 amendment).
+
+## Implementation notes
+- The probe (`reports/windows-package-probe.md`) showed that the winget packages for Go, Temurin, CMake, meson, Cppcheck, Docker Desktop and VS Build Tools are machine-wide only. Following the "prefer user scope" decision, Go (go.dev zip), Java (Adoptium API zip), Maven (Maven Central), Gradle and rustup (rustup-init.exe) are downloaded, hash-verified and unpacked per user under `%LOCALAPPDATA%\Programs` instead. Only nvm-bun (`nvm use`), cpp and docker need an elevated terminal.
+- Flutter goes to `%SystemDrive%\src\flutter`, because user profile paths often contain spaces, which Flutter does not support. The Android SDK goes to `%LOCALAPPDATA%\Android\Sdk` (Android Studio's default) with its own Temurin 17.
+- Two bugs were found by the real-PowerShell tests and fixed: `Invoke-Native` now takes raw `$args` (its declared `-Command` parameter swallowed `tar -C`), and the pyenv add-ons option is limited to Linux and macOS (pyenv-win has no plugins).
+- Every Windows script is parsed by Windows PowerShell 5.1 in the specs; `installZip` and `installGithubBinaryWindows` run for real with downloads stubbed. Real winget installs remain for the phase 9 windows-latest smoke job.
