@@ -73,22 +73,35 @@ export function fallbackInstall(
   ].join('\n');
 }
 
+export interface RcBlockOptions {
+  /**
+   * Create ~/.bashrc or ~/.zshrc when it is missing instead of skipping it.
+   * macOS passes this: zsh is the default shell there and a fresh account
+   * may have no ~/.zshrc yet.
+   */
+  create?: boolean;
+}
+
 /**
  * Append a marked block to the user's ~/.bashrc and ~/.zshrc, once. Files that
- * do not exist are skipped; so are files matching `skipRegex` (an ERE, e.g. an
- * installer's own edit). Runs as the target user ($HOME is the target home).
+ * do not exist are skipped (created with `create`); so are files matching
+ * `skipRegex` (an ERE, e.g. an installer's own edit). Runs as the target user
+ * ($HOME is the target home).
  */
 export function addRcBlock(
   name: string,
   body: string,
   skipRegex?: string,
+  options: RcBlockOptions = {},
 ): string {
   assertName(name);
   // Same as `block=$(cat)` in bash: trailing newlines are dropped.
   const block = body.replace(/\n+$/, '');
   const lines = [
     'for f in "$HOME/.bashrc" "$HOME/.zshrc"; do',
-    '  [ -f "$f" ] || continue',
+    options.create
+      ? '  [ -f "$f" ] || touch "$f"'
+      : '  [ -f "$f" ] || continue',
     `  grep -qF ${shQuote(rcBlockStart(name))} "$f" && continue`,
   ];
   if (skipRegex)

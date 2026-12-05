@@ -1,7 +1,10 @@
+import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { tmpdir } from 'node:os';
 import type { Context } from './context';
 import { USER_ENV } from './context';
 import {
+  BREW_SHELLENV,
   DryRunRunner,
   PosixRunner,
   ProcessRunner,
@@ -12,6 +15,9 @@ import {
   sanitizeEnv,
   userScript,
 } from './runner';
+
+const hasBash =
+  process.platform !== 'win32' && spawnSync('bash', ['--version']).status === 0;
 
 interface Call {
   command: string;
@@ -47,7 +53,34 @@ describe('script wrappers', () => {
     expect(userScript('echo hi')).toBe(
       `cd "$HOME"; ${USER_ENV} set -e; echo hi`,
     );
+    expect(userScript('echo hi', 'linux')).toBe(userScript('echo hi'));
   });
+
+  it('loads Homebrew shellenv before USER_ENV in macOS user scripts', () => {
+    expect(userScript('echo hi', 'macos')).toBe(
+      `cd "$HOME"; ${BREW_SHELLENV} ${USER_ENV} set -e; echo hi`,
+    );
+    expect(BREW_SHELLENV).toBe(
+      'for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do if [ -x "$b" ]; then eval "$("$b" shellenv)"; break; fi; done;',
+    );
+  });
+
+  it.skipIf(!hasBash)(
+    'the macOS prelude parses and is a no-op without brew',
+    () => {
+      const res = spawnSync(
+        'bash',
+        ['-c', `${userScript('echo "ok:$HOMEBREW_PREFIX"', 'macos')}`],
+        {
+          encoding: 'utf8',
+          env: { ...process.env, HOME: tmpdir(), HOMEBREW_PREFIX: '' },
+        },
+      );
+      expect(res.status, res.stderr).toBe(0);
+      // Neither prefix exists on a test machine without Homebrew; on a Mac with it, shellenv sets it.
+      expect(res.stdout).toMatch(/^ok:/);
+    },
+  );
 });
 
 describe('ProcessRunner as a normal user', () => {
@@ -316,11 +349,37 @@ describe('PosixRunner on macOS', () => {
           'LOGNAME=alice',
           'bash',
           '-lc',
-          userScript('echo hi'),
+          userScript('echo hi', 'macos'),
         ],
         stdio: 'inherit',
       },
     ]);
+  });
+
+  it('loads Homebrew shellenv in user steps as a normal user; root steps are unchanged', async () => {
+    const { spawn, calls } = fakeSpawn();
+    const mac: Context = { isRoot: false, user: 'alice', home: '/Users/alice' };
+    const runner = new PosixRunner(mac, { spawn, os: 'macos' });
+    await runner.asUser('brew --version', 'u');
+    await runner.asRoot('echo root', 'r');
+    runner.close();
+    expect(calls[0]).toEqual({
+      command: 'bash',
+      args: ['-lc', userScript('brew --version', 'macos')],
+      stdio: 'inherit',
+    });
+    expect(calls[0]?.args[1]).toContain(BREW_SHELLENV);
+    expect(calls.at(-1)).toEqual({
+      command: 'sudo',
+      args: ['bash', '-c', rootScript('echo root')],
+      stdio: 'inherit',
+    });
+  });
+
+  it('Linux user steps never get the Homebrew prelude', async () => {
+    const { spawn, calls } = fakeSpawn();
+    await new PosixRunner(user, { spawn }).asUser('echo hi', 'g');
+    expect(calls[0]?.args[1]).not.toContain('homebrew');
   });
 });
 
