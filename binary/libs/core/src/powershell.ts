@@ -97,7 +97,7 @@ export function powershellSyntaxErrors(
   try {
     const file = join(dir, 'script.ps1');
     // BOM: Windows PowerShell 5.1 reads BOM-less files in the ANSI code page.
-    writeFileSync(file, `﻿${script}`, 'utf8');
+    writeFileSync(file, String.fromCharCode(0xfeff) + script, 'utf8');
     const res = spawnSync(host, powershellArgs(PARSE_SCRIPT), {
       encoding: 'utf8',
       env: { ...process.env, DT_PS_FILE: file },
