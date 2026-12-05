@@ -1,7 +1,7 @@
 ---
 title: "dev-toolchain: cross-platform toolchain installer for Linux, macOS and Windows"
 description: "Rename linux-toolchain to dev-toolchain, move the Nx workspace from ubuntu/ to binary/, and make the CLI install the same toolchain catalog natively on Linux (apt, dnf, pacman), macOS (Homebrew) and Windows (winget + PowerShell), with td cross-platform too."
-status: pending
+status: in-progress
 priority: P1
 effort: 120h
 branch: plan/cross-platform-dev-toolchain
@@ -36,7 +36,7 @@ All 13 toolchain ids keep working on Linux. On macOS all 13 are supported (Docke
 ## Phases
 | Phase | Name | Status |
 |---|---|---|
-| 1 | [Restructure and rename](./phase-01-restructure-and-rename.md) | Pending |
+| 1 | [Restructure and rename](./phase-01-restructure-and-rename.md) | Completed |
 | 2 | [Platform core and runners](./phase-02-platform-core-and-runners.md) | Pending |
 | 3 | [Package managers and toolchain contract](./phase-03-package-managers-and-toolchain-contract.md) | Pending |
 | 4 | [Linux distros: dnf and pacman](./phase-04-linux-distros-dnf-pacman.md) | Pending |

@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Restructure and rename"
-status: pending
+status: done
 priority: P1
 effort: "8h"
 dependencies: []
