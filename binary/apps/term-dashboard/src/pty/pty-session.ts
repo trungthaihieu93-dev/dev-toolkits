@@ -26,11 +26,21 @@ export type PtyPlatform = 'linux' | 'macos';
 
 /**
  * Linux: util-linux `script` under `setpriv --pdeathsig HUP`.
- * macOS: BSD `script -q /dev/null <command...>`, which has no `-c`.
+ * macOS: BSD `script -q /dev/null <command...>`, which has no `-c`. macOS
+ * `script` exits when its stdin is a socket (as Node's stdio pipes are
+ * there), so bash hands it a real pipe fed by `cat` and then becomes
+ * `script` with `exec`: the child pid stays `script`'s, and `cat` is in its
+ * process group, which `close` ends.
  */
 export function ptyArgv(platform: PtyPlatform = 'linux'): string[] {
   if (platform === 'macos') {
-    return ['script', '-q', '/dev/null', '/bin/sh', '-c', SCRIPT_COMMAND];
+    return [
+      '/bin/bash',
+      '-c',
+      'exec script -q /dev/null /bin/sh -c "$1" < <(exec cat)',
+      'td-pty',
+      SCRIPT_COMMAND,
+    ];
   }
   return [
     'setpriv',

@@ -32,11 +32,10 @@ describe('ptyArgv', () => {
 
   it('uses BSD script on macOS, with the shell still from the environment', () => {
     expect(ptyArgv('macos')).toEqual([
-      'script',
-      '-q',
-      '/dev/null',
-      '/bin/sh',
+      '/bin/bash',
       '-c',
+      'exec script -q /dev/null /bin/sh -c "$1" < <(exec cat)',
+      'td-pty',
       SCRIPT_COMMAND,
     ]);
   });

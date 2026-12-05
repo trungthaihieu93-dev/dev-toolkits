@@ -88,8 +88,21 @@ describe.skipIf(!ready)('PTY over a real WebSocket', () => {
     expect(client.ws.protocol).toBe('td');
     const sid = await client.ready();
     client.ws.send(JSON.stringify({ type: 'resize', cols: 100, rows: 30 }));
-    client.send('stty size; sleep 300 &\n');
-    await until(() => client.output().includes('30 100'), 5000, 'resize');
+    // The resize is applied asynchronously: ask again until stty sees it.
+    let asked = 0;
+    await until(
+      () => {
+        if (client.output().includes('30 100')) return true;
+        if (Date.now() - asked > 500) {
+          asked = Date.now();
+          client.send('stty size\n');
+        }
+        return false;
+      },
+      10_000,
+      'resize',
+    );
+    client.send('sleep 300 &\n');
     await until(() => pgrepSession(sid) === 0, 3000, 'job');
     client.ws.close();
     await until(() => pgrepSession(sid) === 1, 4000, 'session gone');

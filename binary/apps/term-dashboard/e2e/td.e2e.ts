@@ -1,4 +1,9 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import {
+  execFileSync,
+  spawn,
+  spawnSync,
+  type ChildProcess,
+} from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { request, type ClientRequest } from 'node:http';
@@ -55,6 +60,10 @@ import {
 const platform = currentPlatform();
 const windows = platform === 'windows';
 const hasPowerShell = windows && (await haveBinaries('powershell.exe'));
+// td refuses to start elevated, and hosted Windows runners are elevated
+// (`net session` succeeds only with an Administrator token).
+const elevated =
+  windows && spawnSync('net', ['session'], { stdio: 'ignore' }).status === 0;
 const instanceFile = (sbx: Sandbox) =>
   instanceFilePath(sbx.env, sbx.home, platform);
 const packageDir = resolve(
@@ -316,7 +325,7 @@ function withoutManagedBlock(text: string): string {
 
 const trimEnd = (text: string) => text.replace(/\s+$/, '');
 
-describe('td bundle', () => {
+describe.skipIf(elevated)('td bundle', () => {
   let sbx: Sandbox;
   let td: TdProcess | null = null;
   let token = '';
@@ -820,52 +829,61 @@ function alive(pid: number): boolean {
   }
 }
 
-describe.runIf(hasPowerShell)('td killed outright on Windows', () => {
-  let sbx: Sandbox;
-  const tds: TdProcess[] = [];
+describe.runIf(hasPowerShell && !elevated)(
+  'td killed outright on Windows',
+  () => {
+    let sbx: Sandbox;
+    const tds: TdProcess[] = [];
 
-  beforeEach(async () => {
-    sbx = await createSandbox('td-e2e-sweep-');
-  });
-  afterEach(async () => {
-    for (const td of tds.splice(0)) await stopTd(td, 'SIGKILL');
-    await sbx.cleanup();
-  });
+    beforeEach(async () => {
+      sbx = await createSandbox('td-e2e-sweep-');
+    });
+    afterEach(async () => {
+      for (const td of tds.splice(0)) await stopTd(td, 'SIGKILL');
+      await sbx.cleanup();
+    });
 
-  // PowerShell usually ends with its pipes; whatever survives is swept by
-  // the next td (the sweep itself: src/pty/orphan-sweep.spec.ts).
-  it('records its terminal, and nothing of it outlives the next start', async () => {
-    const first = await startTd(sbx);
-    tds.push(first);
-    const token = await exchangeCode(first.origin, first.launchCode);
-    const client = await openPty(first.port, token);
-    const shell = await client.ready();
-    // Busy in a command, PowerShell does not notice its input pipe closing.
-    client.send('Start-Sleep -Seconds 300\r');
-    await until(
-      () => {
-        try {
-          const info = JSON.parse(readFileSync(instanceFile(sbx), 'utf8')) as {
-            ptys?: number[];
-          };
-          return info.ptys?.includes(shell) ?? false;
-        } catch {
-          return false;
-        }
-      },
-      20_000,
-      'terminal pid in the instance file',
-    );
-    // TerminateProcess: no exit handler runs, as when td crashes.
-    first.child.kill('SIGKILL');
-    await first.exited;
-    client.ws.close();
+    // PowerShell usually ends with its pipes; whatever survives is swept by
+    // the next td (the sweep itself: src/pty/orphan-sweep.spec.ts).
+    it('records its terminal, and nothing of it outlives the next start', async () => {
+      const first = await startTd(sbx);
+      tds.push(first);
+      const token = await exchangeCode(first.origin, first.launchCode);
+      const client = await openPty(first.port, token);
+      const shell = await client.ready();
+      // Busy in a command, PowerShell does not notice its input pipe closing.
+      client.send('Start-Sleep -Seconds 300\r');
+      await until(
+        () => {
+          try {
+            const info = JSON.parse(
+              readFileSync(instanceFile(sbx), 'utf8'),
+            ) as {
+              ptys?: number[];
+            };
+            return info.ptys?.includes(shell) ?? false;
+          } catch {
+            return false;
+          }
+        },
+        20_000,
+        'terminal pid in the instance file',
+      );
+      // TerminateProcess: no exit handler runs, as when td crashes.
+      first.child.kill('SIGKILL');
+      await first.exited;
+      client.ws.close();
 
-    const second = await startTd(sbx);
-    tds.push(second);
-    await until(() => !alive(shell), 30_000, 'the orphaned PowerShell to end');
-  });
-});
+      const second = await startTd(sbx);
+      tds.push(second);
+      await until(
+        () => !alive(shell),
+        30_000,
+        'the orphaned PowerShell to end',
+      );
+    });
+  },
+);
 
 describe.skipIf(!hasPtyTools)('td stopped by a signal', () => {
   let sbx: Sandbox;
