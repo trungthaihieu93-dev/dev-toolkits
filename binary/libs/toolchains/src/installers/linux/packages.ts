@@ -38,7 +38,8 @@ export function linuxInstall(
 /** Packages every toolchain may rely on; the apt list is install-toolchains.sh's. */
 export const BASE_PACKAGES: Record<LinuxPackageManager, readonly string[]> = {
   apt: ['curl', 'ca-certificates', 'git', 'unzip', 'xz-utils', 'zip'],
-  dnf: ['curl', 'ca-certificates', 'git', 'unzip', 'xz', 'zip'],
+  // util-linux: Fedora containers ship util-linux-core, which has no runuser.
+  dnf: ['curl', 'ca-certificates', 'git', 'unzip', 'util-linux', 'xz', 'zip'],
   pacman: ['curl', 'ca-certificates', 'git', 'unzip', 'xz', 'zip'],
 };
 
