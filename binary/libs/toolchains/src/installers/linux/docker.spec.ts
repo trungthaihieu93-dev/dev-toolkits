@@ -59,7 +59,7 @@ async function run(overrides: Choices = {}, opts: RunOpts = {}) {
   const runner = new RecordingRunner(new Set(opts.fail ?? []));
   const net = fakeFetch(opts.offline);
   const ic = createInstallContext({
-    platform: testPlatforms.apt,
+    platform: opts.apt === false ? testPlatforms.linuxNoPm : testPlatforms.apt,
     runner,
     ctx: { isRoot: true, user: 'alice', home: '/home/alice' },
     logger,
@@ -216,8 +216,10 @@ describe('docker', () => {
     expect(warnings).toEqual(['systemd not running; start dockerd manually']);
   });
 
-  it('needs apt', async () => {
-    await expect(run({}, { apt: false })).rejects.toThrow('docker needs apt');
+  it('needs a supported package manager', async () => {
+    await expect(run({}, { apt: false })).rejects.toThrow(
+      'docker needs apt, dnf, pacman',
+    );
   });
 
   it('fails the toolchain when the engine step fails', async () => {

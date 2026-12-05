@@ -1,8 +1,18 @@
-import { aptInstall, shQuote, writeProfile } from '@dev-toolchain/core';
+import {
+  aptInstall,
+  profileHookFiles,
+  shQuote,
+  writeProfile,
+} from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../../options';
 import type { InstallContext, Installer } from '../../types';
 import { ANDROID_SDK_DIR, LINK_ANDROID_SDK } from './flutter';
-import { errorMessage, requireApt, tryAddon } from '../shared';
+import { errorMessage, tryAddon } from '../shared';
+import {
+  linuxInstall,
+  requireLinuxPm,
+  type LinuxPackageManager,
+} from './packages';
 
 /** Used when the cmdline-tools zip name cannot be scraped from developer.android.com (same as the bash script). */
 export const CMDLINE_TOOLS_FALLBACK =
@@ -125,10 +135,29 @@ const ADDON_SCRIPTS: Record<string, { label: string; script: string }> = {
   },
 };
 
+/** Root script: a JDK for sdkmanager (17 or newer). */
+function jdkScript(pm: LinuxPackageManager): string {
+  if (pm !== 'apt')
+    return linuxInstall(
+      pm,
+      {
+        dnf: ['java-25-openjdk-headless', 'unzip', 'curl', 'ca-certificates'],
+        pacman: ['jre-openjdk-headless', 'unzip', 'curl', 'ca-certificates'],
+      },
+      'android',
+    );
+  return [
+    aptInstall(['openjdk-17-jdk-headless', 'unzip', 'curl', 'ca-certificates']),
+    'if ! command -v java >/dev/null 2>&1; then',
+    aptInstall(['default-jdk-headless']),
+    'fi',
+  ].join('\n');
+}
+
 /** Linux installer of `android`; metadata and options in toolchains/android.ts. */
 export const androidLinux: Installer = {
   async install(ic, choices) {
-    requireApt(ic, 'android');
+    const pm = requireLinuxPm(ic, 'android');
     const platforms = choiceString(choices, 'platforms');
     choiceString(choices, 'build-tools'); // only `latest` exists; validated for shape
     const addons = choiceList(choices, 'addons');
@@ -138,20 +167,7 @@ export const androidLinux: Installer = {
     );
 
     ic.logger.log('Installing JDK');
-    await ic.runner.asRoot(
-      [
-        aptInstall([
-          'openjdk-17-jdk-headless',
-          'unzip',
-          'curl',
-          'ca-certificates',
-        ]),
-        'if ! command -v java >/dev/null 2>&1; then',
-        aptInstall(['default-jdk-headless']),
-        'fi',
-      ].join('\n'),
-      'install JDK for the Android SDK',
-    );
+    await ic.runner.asRoot(jdkScript(pm), 'install JDK for the Android SDK');
 
     const zip = await latestCmdlineTools(ic);
     ic.logger.log(`Downloading ${zip}`);
@@ -171,6 +187,7 @@ export const androidLinux: Installer = {
           `export ANDROID_SDK_ROOT=${ANDROID_SDK_DIR}`,
           'case ":$PATH:" in *:$ANDROID_HOME/platform-tools:*) ;; *) export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools" ;; esac',
         ].join('\n'),
+        profileHookFiles(pm),
       ),
       'write Android SDK profile',
     );

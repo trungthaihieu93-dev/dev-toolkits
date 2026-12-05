@@ -1,50 +1,97 @@
-import { addRcBlock, aptInstall } from '@dev-toolchain/core';
+import { addRcBlock } from '@dev-toolchain/core';
 import { choiceList } from '../../options';
 import type { InstallContext, Installer } from '../../types';
-import { requireApt, tryAddon } from '../shared';
+import { tryAddon } from '../shared';
+import {
+  linuxInstall,
+  requireLinuxPm,
+  type LinuxPackageManager,
+} from './packages';
 
-const COMPILER_PACKAGES: Record<string, readonly string[]> = {
-  gcc: ['build-essential', 'gcc', 'g++', 'gdb'],
-  clang: ['clang', 'clangd', 'clang-format', 'clang-tidy', 'lld', 'lldb'],
+type PerPm = Record<LinuxPackageManager, readonly string[]>;
+
+const COMPILER_PACKAGES: Record<string, PerPm> = {
+  gcc: {
+    apt: ['build-essential', 'gcc', 'g++', 'gdb'],
+    dnf: ['gcc', 'gcc-c++', 'gdb', 'make'],
+    pacman: ['gcc', 'gdb', 'make'],
+  },
+  clang: {
+    apt: ['clang', 'clangd', 'clang-format', 'clang-tidy', 'lld', 'lldb'],
+    // clangd, clang-format and clang-tidy ship in clang-tools-extra (Fedora) and clang (Arch).
+    dnf: ['clang', 'clang-tools-extra', 'lld', 'lldb'],
+    pacman: ['clang', 'lld', 'lldb'],
+  },
 };
 
-const BUILD_PACKAGES: Record<string, readonly string[]> = {
-  'cmake-ninja': ['cmake', 'ninja-build'],
-  meson: ['meson'],
-  make: ['make'],
+const BUILD_PACKAGES: Record<string, PerPm> = {
+  'cmake-ninja': {
+    apt: ['cmake', 'ninja-build'],
+    dnf: ['cmake', 'ninja-build'],
+    pacman: ['cmake', 'ninja'],
+  },
+  meson: { apt: ['meson'], dnf: ['meson'], pacman: ['meson'] },
+  make: { apt: ['make'], dnf: ['make'], pacman: ['make'] },
 };
 
-/** Installed whatever the compiler/build choices are. */
-const COMMON_PACKAGES = [
-  'pkg-config',
-  'autoconf',
-  'automake',
-  'libtool',
-  'bison',
-  'flex',
-  'ccache',
-  'valgrind',
-  'binutils',
-  'gdb-multiarch',
-  'make',
-] as const;
+/** Installed whatever the compiler/build choices are. Fedora's and Arch's gdb are multi-arch already. */
+const COMMON_PACKAGES: PerPm = {
+  apt: [
+    'pkg-config',
+    'autoconf',
+    'automake',
+    'libtool',
+    'bison',
+    'flex',
+    'ccache',
+    'valgrind',
+    'binutils',
+    'gdb-multiarch',
+    'make',
+  ],
+  dnf: [
+    'pkgconf-pkg-config',
+    'autoconf',
+    'automake',
+    'libtool',
+    'bison',
+    'flex',
+    'ccache',
+    'valgrind',
+    'binutils',
+    'make',
+  ],
+  pacman: [
+    'pkgconf',
+    'autoconf',
+    'automake',
+    'libtool',
+    'bison',
+    'flex',
+    'ccache',
+    'valgrind',
+    'binutils',
+    'make',
+  ],
+};
 
 const VERSION_COMMANDS: Record<string, string> = {
   gcc: 'gcc --version | head -n1',
   clang: 'clang --version | head -n1',
 };
 
-/** Apt packages for the chosen compilers and build systems, de-duplicated, in a stable order. */
+/** Packages for the chosen compilers and build systems, de-duplicated, in a stable order. */
 export function cppPackages(
   compilers: readonly string[],
   build: readonly string[],
+  pm: LinuxPackageManager = 'apt',
 ): string[] {
   const lookup = (
-    table: Record<string, readonly string[]>,
+    table: Record<string, PerPm>,
     value: string,
     what: string,
   ) => {
-    const pkgs = table[value];
+    const pkgs = table[value]?.[pm];
     if (!pkgs) throw new Error(`cpp: unknown ${what}: ${value}`);
     return pkgs;
   };
@@ -52,7 +99,7 @@ export function cppPackages(
     ...new Set([
       ...compilers.flatMap((c) => lookup(COMPILER_PACKAGES, c, 'compiler')),
       ...build.flatMap((b) => lookup(BUILD_PACKAGES, b, 'build system')),
-      ...COMMON_PACKAGES,
+      ...COMMON_PACKAGES[pm],
     ]),
   ];
 }
@@ -82,16 +129,22 @@ const VCPKG_SCRIPT = [
 ].join('\n');
 
 /** One add-on = one or more runner steps; a failure becomes a warning. */
-async function installAddon(ic: InstallContext, addon: string): Promise<void> {
+async function installAddon(
+  ic: InstallContext,
+  pm: LinuxPackageManager,
+  addon: string,
+): Promise<void> {
+  const same = (pkgs: readonly string[]) =>
+    linuxInstall(pm, { apt: pkgs, dnf: pkgs, pacman: pkgs }, 'cpp');
   switch (addon) {
     case 'cppcheck':
-      return ic.runner.asRoot(aptInstall(['cppcheck']), 'cpp: cppcheck');
+      return ic.runner.asRoot(same(['cppcheck']), 'cpp: cppcheck');
     case 'conan':
       return ic.runner.asUser(CONAN_SCRIPT, 'cpp: conan');
     case 'vcpkg':
       // bootstrap-vcpkg.sh downloads with curl; vcpkg itself needs zip/unzip/tar.
       await ic.runner.asRoot(
-        aptInstall(['git', 'curl', 'zip', 'unzip', 'tar']),
+        same(['git', 'curl', 'zip', 'unzip', 'tar']),
         'cpp: vcpkg prerequisites',
       );
       return ic.runner.asUser(VCPKG_SCRIPT, 'cpp: vcpkg');
@@ -103,7 +156,7 @@ async function installAddon(ic: InstallContext, addon: string): Promise<void> {
 /** Linux installer of `cpp`; metadata and options in toolchains/cpp.ts. */
 export const cppLinux: Installer = {
   async install(ic, choices) {
-    requireApt(ic, 'cpp');
+    const pm = requireLinuxPm(ic, 'cpp');
     const compilers = choiceList(choices, 'compilers');
     const build = choiceList(choices, 'build');
     const addons = choiceList(choices, 'addons');
@@ -113,12 +166,17 @@ export const cppLinux: Installer = {
       .map((c) => VERSION_COMMANDS[c])
       .filter((cmd): cmd is string => Boolean(cmd));
     await ic.runner.asRoot(
-      [aptInstall(cppPackages(compilers, build)), ...versions].join('\n'),
+      [
+        linuxInstall(pm, { [pm]: cppPackages(compilers, build, pm) }, 'cpp'),
+        ...versions,
+      ].join('\n'),
       'cpp: packages',
     );
 
     for (const addon of addons) {
-      await tryAddon(ic, `cpp add-on ${addon}`, () => installAddon(ic, addon));
+      await tryAddon(ic, `cpp add-on ${addon}`, () =>
+        installAddon(ic, pm, addon),
+      );
     }
   },
 };

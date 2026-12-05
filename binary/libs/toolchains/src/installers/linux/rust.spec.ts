@@ -34,7 +34,7 @@ function run(
   const runner = new RecordingRunner(new Set(opts.fail ?? []));
   const apt = opts.apt ?? true;
   const ic = createInstallContext({
-    platform: testPlatforms.apt,
+    platform: opts.apt === false ? testPlatforms.linuxNoPm : testPlatforms.apt,
     runner,
     ctx,
     logger,
@@ -96,7 +96,7 @@ describe('rust install', () => {
     expect(runner.calls[1]?.script).not.toContain('component add');
   });
 
-  it('without apt: warns about the linker and still installs', async () => {
+  it('without a package manager: warns about the linker and still installs', async () => {
     const { runner, ic, done } = run({}, { apt: false });
     await done;
     expect(runner.calls.map((c) => c.label)).toEqual([
@@ -104,7 +104,7 @@ describe('rust install', () => {
       'rust: cargo-nextest',
     ]);
     expect(ic.warnings).toEqual([
-      'rust: no apt: make sure a C linker (gcc/cc) is installed',
+      'rust: no apt, dnf or pacman: make sure a C linker (gcc/cc) is installed',
     ]);
   });
 

@@ -1,13 +1,32 @@
-import { aptInstall, shQuote } from '@dev-toolchain/core';
+import { shQuote } from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../../options';
 import type { Installer } from '../../types';
-import { hasAptProbe, tryAddon } from '../shared';
+import { tryAddon } from '../shared';
+import { linuxInstall } from './packages';
 
 /** rustc needs a system linker; the rest covers common -sys crates. */
 const BUILD_DEPS = [
   'build-essential',
   'pkg-config',
   'libssl-dev',
+  'curl',
+  'ca-certificates',
+];
+
+const DNF_BUILD_DEPS = [
+  'gcc',
+  'gcc-c++',
+  'make',
+  'pkgconf-pkg-config',
+  'openssl-devel',
+  'curl',
+  'ca-certificates',
+];
+
+const PACMAN_BUILD_DEPS = [
+  'base-devel',
+  'pkgconf',
+  'openssl',
   'curl',
   'ca-certificates',
 ];
@@ -19,10 +38,20 @@ export const rustLinux: Installer = {
     const components = choiceList(choices, 'components');
     const addons = choiceList(choices, 'addons');
 
-    if (hasAptProbe(ic)) {
-      await ic.runner.asRoot(aptInstall(BUILD_DEPS), 'rust: build deps');
+    const pm = ic.platform.pm;
+    if (pm === 'apt' || pm === 'dnf' || pm === 'pacman') {
+      await ic.runner.asRoot(
+        linuxInstall(
+          pm,
+          { apt: BUILD_DEPS, dnf: DNF_BUILD_DEPS, pacman: PACMAN_BUILD_DEPS },
+          'rust',
+        ),
+        'rust: build deps',
+      );
     } else {
-      ic.warn('rust: no apt: make sure a C linker (gcc/cc) is installed');
+      ic.warn(
+        'rust: no apt, dnf or pacman: make sure a C linker (gcc/cc) is installed',
+      );
     }
 
     ic.logger.log('Installing Rust via rustup');

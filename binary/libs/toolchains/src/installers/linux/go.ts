@@ -1,4 +1,4 @@
-import { arch, writeProfile } from '@dev-toolchain/core';
+import { arch, profileHookFiles, writeProfile } from '@dev-toolchain/core';
 import { installGithubBinary, latestRelease } from '../../github-release';
 import { choiceList, choiceString } from '../../options';
 import type { InstallContext, Installer } from '../../types';
@@ -71,7 +71,10 @@ export const goLinux: Installer = {
 
     ic.logger.log('Installing Go (latest)');
     await ic.runner.asRoot(GO_INSTALL, 'go: download + install');
-    await ic.runner.asRoot(writeProfile('go', GO_PROFILE), 'go: profile');
+    await ic.runner.asRoot(
+      writeProfile('go', GO_PROFILE, profileHookFiles(ic.platform.pm)),
+      'go: profile',
+    );
 
     for (const name of addons) {
       const label = `go: ${name}`;

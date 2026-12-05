@@ -44,7 +44,7 @@ function setup(
       : json({ version: '9.3.1', downloadUrl: 'ignored' });
   }) as typeof fetch;
   const ic = createInstallContext({
-    platform: testPlatforms.apt,
+    platform: opts.apt === false ? testPlatforms.linuxNoPm : testPlatforms.apt,
     runner,
     ctx: { isRoot: true, user: 'alice', home: '/home/alice' },
     logger: silent,
@@ -202,9 +202,11 @@ describe('java', () => {
     expect(runner.calls).toHaveLength(1);
   });
 
-  it('needs apt', async () => {
+  it('needs a supported package manager', async () => {
     const { runner, ic } = setup({ apt: false });
-    await expect(run(ic)).rejects.toThrow('java needs apt (Debian/Ubuntu)');
+    await expect(run(ic)).rejects.toThrow(
+      'java needs apt, dnf, pacman: no supported package manager found',
+    );
     expect(runner.calls).toEqual([]);
   });
 

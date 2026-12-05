@@ -48,7 +48,7 @@ function setup(
   const runner = new RecordingRunner(new Set(opts.fail ?? []));
   const urls: string[] = [];
   const ic = createInstallContext({
-    platform: testPlatforms.apt,
+    platform: opts.apt === false ? testPlatforms.linuxNoPm : testPlatforms.apt,
     runner,
     ctx: { isRoot: true, user: 'alice', home: '/home/alice' },
     logger: silent,
@@ -190,9 +190,11 @@ describe('android', () => {
     );
   });
 
-  it('needs apt', async () => {
+  it('needs a supported package manager', async () => {
     const { runner, ic } = setup({ apt: false });
-    await expect(run(ic)).rejects.toThrow('android needs apt (Debian/Ubuntu)');
+    await expect(run(ic)).rejects.toThrow(
+      'android needs apt, dnf, pacman: no supported package manager found',
+    );
     expect(runner.calls).toEqual([]);
   });
 

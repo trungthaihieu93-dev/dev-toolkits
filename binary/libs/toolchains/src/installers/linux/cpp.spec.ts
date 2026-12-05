@@ -54,7 +54,7 @@ async function run(
 ) {
   const runner = new RecordingRunner(new Set(opts.fail ?? []));
   const ic = createInstallContext({
-    platform: testPlatforms.apt,
+    platform: opts.apt === false ? testPlatforms.linuxNoPm : testPlatforms.apt,
     runner,
     ctx,
     logger,
@@ -181,7 +181,7 @@ describe('cpp', () => {
     );
   });
 
-  it('needs apt', async () => {
+  it('needs a supported package manager', async () => {
     await expect(run({}, { apt: false })).rejects.toThrow(/cpp needs apt/);
   });
 

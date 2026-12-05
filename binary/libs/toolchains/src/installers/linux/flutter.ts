@@ -1,12 +1,13 @@
 import {
   addRcBlock,
-  aptInstall,
+  profileHookFiles,
   shQuote,
   writeProfile,
 } from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../../options';
 import type { Installer } from '../../types';
-import { requireApt, tryAddon } from '../shared';
+import { tryAddon } from '../shared';
+import { linuxInstall, requireLinuxPm } from './packages';
 
 export const FLUTTER_DIR = '/opt/flutter';
 export const ANDROID_SDK_DIR = '/opt/android-sdk';
@@ -41,20 +42,62 @@ const PREREQUISITES = [
   'libsecret-1-dev',
 ];
 
+const DNF_PREREQUISITES = [
+  'curl',
+  'git',
+  'unzip',
+  'xz',
+  'zip',
+  'ca-certificates',
+  'mesa-libGLU',
+  'clang',
+  'cmake',
+  'ninja-build',
+  'pkgconf-pkg-config',
+  'gtk3-devel',
+  'xz-devel',
+  'libstdc++-devel',
+  'libsecret-devel',
+];
+
+const PACMAN_PREREQUISITES = [
+  'curl',
+  'git',
+  'unzip',
+  'xz',
+  'zip',
+  'ca-certificates',
+  'glu',
+  'clang',
+  'cmake',
+  'ninja',
+  'pkgconf',
+  'gtk3',
+  'libsecret',
+];
+
 const PUB_CACHE_PATH =
   'case ":$PATH:" in *:"$HOME/.pub-cache/bin":*) ;; *) export PATH="$PATH:$HOME/.pub-cache/bin" ;; esac';
 
 /** Linux installer of `flutter`; metadata and options in toolchains/flutter.ts. */
 export const flutterLinux: Installer = {
   async install(ic, choices) {
-    requireApt(ic, 'flutter');
+    const pm = requireLinuxPm(ic, 'flutter');
     const channel = choiceString(choices, 'channel');
     const addons = choiceList(choices, 'addons');
     const user = shQuote(ic.ctx.user);
 
     ic.logger.log('Installing Flutter build prerequisites');
     await ic.runner.asRoot(
-      aptInstall(PREREQUISITES),
+      linuxInstall(
+        pm,
+        {
+          apt: PREREQUISITES,
+          dnf: DNF_PREREQUISITES,
+          pacman: PACMAN_PREREQUISITES,
+        },
+        'flutter',
+      ),
       'install Flutter build prerequisites',
     );
 
@@ -84,6 +127,7 @@ export const flutterLinux: Installer = {
         writeProfile(
           'flutter',
           `case ":$PATH:" in *:${FLUTTER_DIR}/bin:*) ;; *) export PATH="$PATH:${FLUTTER_DIR}/bin" ;; esac`,
+          profileHookFiles(pm),
         ),
       ].join('\n'),
       'configure Flutter ownership and PATH',

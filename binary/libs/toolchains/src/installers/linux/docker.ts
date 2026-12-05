@@ -2,7 +2,8 @@ import { aptInstall, arch, osRelease, shQuote } from '@dev-toolchain/core';
 import { installGithubBinary, latestRelease } from '../../github-release';
 import { choiceBool, choiceList } from '../../options';
 import type { InstallContext, Installer } from '../../types';
-import { requireApt, tryAddon } from '../shared';
+import { tryAddon } from '../shared';
+import { linuxInstall, requireLinuxPm } from './packages';
 
 /** System probes docker.install reads; tests replace them (e.g. with vi.spyOn). */
 export const dockerDeps = {
@@ -79,6 +80,58 @@ function engineScript(
   return lines.join('\n');
 }
 
+/** Which download.docker.com RPM repo fits a dnf distro: Fedora, or RHEL and its rebuilds. */
+export function dockerRpmRepo(distro: {
+  id: string;
+  idLike: readonly string[];
+}): 'fedora' | 'rhel' {
+  const ids = [distro.id, ...distro.idLike];
+  if (distro.id === 'fedora') return 'fedora';
+  if (ids.some((id) => id === 'rhel' || id === 'centos')) return 'rhel';
+  if (ids.includes('fedora')) return 'fedora';
+  throw new Error(
+    `unsupported distro for Docker's RPM repo: ${distro.id || 'unknown'}`,
+  );
+}
+
+/** Lines after the packages are in: start the service, add the user to the group, print the version. */
+function engineTail(systemd: boolean, groupUser?: string): string[] {
+  const lines: string[] = [];
+  if (systemd) lines.push('systemctl enable --now docker');
+  if (groupUser !== undefined)
+    lines.push(`usermod -aG docker ${shQuote(groupUser)}`);
+  lines.push('docker --version');
+  return lines;
+}
+
+/**
+ * Docker Engine from Docker's RPM repo (Fedora, RHEL): fetching the .repo
+ * file works with both dnf 4 and dnf 5, unlike `dnf config-manager`.
+ */
+function dnfEngineScript(
+  repo: 'fedora' | 'rhel',
+  systemd: boolean,
+  groupUser?: string,
+): string {
+  return [
+    'if rpm -q podman-docker >/dev/null 2>&1; then',
+    `  ${warnLine('podman-docker is installed; it conflicts with docker-ce-cli (dnf remove podman-docker)')}`,
+    'fi',
+    linuxInstall('dnf', { dnf: ['ca-certificates', 'curl'] }, 'docker'),
+    `curl -fsSL ${shQuote(`https://download.docker.com/linux/${repo}/docker-ce.repo`)} -o /etc/yum.repos.d/docker-ce.repo`,
+    'dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin',
+    ...engineTail(systemd, groupUser),
+  ].join('\n');
+}
+
+/** Docker Engine from the Arch repos. */
+function pacmanEngineScript(systemd: boolean, groupUser?: string): string {
+  return [
+    'pacman -S --needed --noconfirm docker docker-buildx docker-compose',
+    ...engineTail(systemd, groupUser),
+  ].join('\n');
+}
+
 interface AddonSpec {
   repo: string;
   /** Pinned tag used when the GitHub API cannot be reached. */
@@ -147,20 +200,29 @@ async function installAddon(
 /** Linux installer of `docker`; metadata and options in toolchains/docker.ts. */
 export const dockerLinux: Installer = {
   async install(ic, choices) {
-    requireApt(ic, 'docker');
+    const pm = requireLinuxPm(ic, 'docker');
     const group = choiceBool(choices, 'group');
     const addons = choiceList(choices, 'addons');
-    const target = dockerRepoTarget(dockerDeps.osRelease());
+    const groupUser = group ? ic.ctx.user : undefined;
 
-    ic.logger.log(
-      `Adding Docker apt repo (${target.distro} ${target.codename})`,
-    );
+    let engine: (systemd: boolean) => string;
+    if (pm === 'apt') {
+      const target = dockerRepoTarget(dockerDeps.osRelease());
+      ic.logger.log(
+        `Adding Docker apt repo (${target.distro} ${target.codename})`,
+      );
+      engine = (systemd) => engineScript(target, systemd, groupUser);
+    } else if (pm === 'dnf') {
+      const repo = dockerRpmRepo(ic.platform.distro ?? { id: '', idLike: [] });
+      ic.logger.log(`Adding Docker RPM repo (${repo})`);
+      engine = (systemd) => dnfEngineScript(repo, systemd, groupUser);
+    } else {
+      ic.logger.log('Installing Docker from the Arch repos');
+      engine = (systemd) => pacmanEngineScript(systemd, groupUser);
+    }
     const systemd = ic.exists('/run/systemd/system');
     if (!systemd) ic.warn('systemd not running; start dockerd manually');
-    await ic.runner.asRoot(
-      engineScript(target, systemd, group ? ic.ctx.user : undefined),
-      'docker: engine',
-    );
+    await ic.runner.asRoot(engine(systemd), 'docker: engine');
 
     if (addons.length === 0) return;
     const cpu = dockerDeps.arch();

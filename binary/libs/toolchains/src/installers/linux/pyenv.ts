@@ -1,7 +1,8 @@
-import { addRcBlock, aptInstall } from '@dev-toolchain/core';
+import { addRcBlock } from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../../options';
 import type { Installer } from '../../types';
-import { requireApt, tryAddon } from '../shared';
+import { tryAddon } from '../shared';
+import { linuxInstall, requireLinuxPm } from './packages';
 
 const BUILD_DEPS = [
   'build-essential',
@@ -19,6 +20,39 @@ const BUILD_DEPS = [
   'libxmlsec1-dev',
   'libffi-dev',
   'liblzma-dev',
+];
+
+/** The pyenv wiki's Fedora build dependencies (zlib is zlib-ng-compat since Fedora 40). */
+const DNF_BUILD_DEPS = [
+  'make',
+  'gcc',
+  'patch',
+  'curl',
+  'git',
+  'zlib-ng-compat-devel',
+  'bzip2',
+  'bzip2-devel',
+  'readline-devel',
+  'sqlite',
+  'sqlite-devel',
+  'openssl-devel',
+  'tk-devel',
+  'libffi-devel',
+  'xz-devel',
+  'libuuid-devel',
+  'gdbm-devel',
+  'libnsl2',
+];
+
+/** The pyenv wiki's Arch build dependencies. */
+const PACMAN_BUILD_DEPS = [
+  'base-devel',
+  'curl',
+  'git',
+  'openssl',
+  'zlib',
+  'xz',
+  'tk',
 ];
 
 const PYENV_INSTALL = [
@@ -87,10 +121,17 @@ export const pyenvLinux: Installer = {
     const back = MINORS_BACK[python];
     if (python !== 'none' && back === undefined)
       throw new Error(`pyenv: unsupported python choice: ${python}`);
-    requireApt(ic, 'pyenv: this component');
+    const pm = requireLinuxPm(ic, 'pyenv: this component');
 
     ic.logger.log('Installing pyenv build dependencies');
-    await ic.runner.asRoot(aptInstall(BUILD_DEPS), 'pyenv: build deps');
+    await ic.runner.asRoot(
+      linuxInstall(
+        pm,
+        { apt: BUILD_DEPS, dnf: DNF_BUILD_DEPS, pacman: PACMAN_BUILD_DEPS },
+        'pyenv',
+      ),
+      'pyenv: build deps',
+    );
     ic.logger.log('Installing pyenv');
     await ic.runner.asUser(PYENV_INSTALL, 'pyenv: install');
     await ic.runner.asUser(addRcBlock('pyenv', PYENV_RC), 'pyenv: shell init');

@@ -30,7 +30,7 @@ function setup(
   if (opts.apt !== false) existing.add('/usr/bin/apt-get');
   if (opts.present) existing.add('/opt/flutter/.git');
   const ic = createInstallContext({
-    platform: testPlatforms.apt,
+    platform: opts.apt === false ? testPlatforms.linuxNoPm : testPlatforms.apt,
     runner,
     ctx: { isRoot: true, user: 'alice', home: '/home/alice' },
     logger: silent,
@@ -145,9 +145,11 @@ describe('flutter', () => {
     );
   });
 
-  it('needs apt', async () => {
+  it('needs a supported package manager', async () => {
     const { runner, ic } = setup({ apt: false });
-    await expect(run(ic)).rejects.toThrow('flutter needs apt (Debian/Ubuntu)');
+    await expect(run(ic)).rejects.toThrow(
+      'flutter needs apt, dnf, pacman: no supported package manager found',
+    );
     expect(runner.calls).toEqual([]);
   });
 });

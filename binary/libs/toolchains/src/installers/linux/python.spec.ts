@@ -34,7 +34,7 @@ function run(
   const runner = new RecordingRunner(new Set(opts.fail ?? []));
   const apt = opts.apt ?? true;
   const ic = createInstallContext({
-    platform: testPlatforms.apt,
+    platform: opts.apt === false ? testPlatforms.linuxNoPm : testPlatforms.apt,
     runner,
     ctx,
     logger,
@@ -112,10 +112,10 @@ describe('python install', () => {
     ]);
   });
 
-  it('needs apt', async () => {
+  it('needs a supported package manager', async () => {
     const { runner, done } = run({}, { apt: false });
     await expect(done).rejects.toThrow(
-      'python: this component needs apt (Debian/Ubuntu)',
+      'python: this component needs apt, dnf, pacman: no supported package manager found',
     );
     expect(runner.calls).toEqual([]);
   });

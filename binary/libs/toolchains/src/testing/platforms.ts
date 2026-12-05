@@ -2,7 +2,7 @@ import type { Platform } from '@dev-toolchain/core';
 
 /** Platform fixtures for tests: one per package manager. */
 export const testPlatforms: Record<
-  'apt' | 'dnf' | 'pacman' | 'macos' | 'windows',
+  'apt' | 'dnf' | 'pacman' | 'macos' | 'windows' | 'linuxNoPm',
   Platform
 > = {
   apt: {
@@ -30,4 +30,10 @@ export const testPlatforms: Record<
   },
   macos: { os: 'macos', arch: 'arm64', pm: 'brew' },
   windows: { os: 'windows', arch: 'amd64', pm: 'winget' },
+  /** Linux without apt, dnf or pacman. */
+  linuxNoPm: {
+    os: 'linux',
+    arch: 'amd64',
+    distro: { id: 'alpine', idLike: [] },
+  },
 };

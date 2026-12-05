@@ -1,7 +1,8 @@
-import { aptInstall, shQuote } from '@dev-toolchain/core';
+import { shQuote } from '@dev-toolchain/core';
 import { choiceBool, choiceList } from '../../options';
 import type { Installer } from '../../types';
-import { requireApt, tryAddon } from '../shared';
+import { tryAddon } from '../shared';
+import { linuxInstall, requireLinuxPm } from './packages';
 
 const APT_PACKAGES = [
   'python3',
@@ -17,19 +18,53 @@ const APT_PACKAGES = [
   'libssl-dev',
 ];
 
+const DNF_PACKAGES = [
+  'python3',
+  'python3-pip',
+  'python3-devel',
+  'python3-setuptools',
+  'python3-wheel',
+  'python-unversioned-command',
+  'pipx',
+  'gcc',
+  'libffi-devel',
+  'openssl-devel',
+];
+
+const PACMAN_PACKAGES = [
+  'python',
+  'python-pip',
+  'python-setuptools',
+  'python-wheel',
+  'python-pipx',
+  'base-devel',
+  'libffi',
+  'openssl',
+];
+
+const PIPX_NAMES = new Set(['pipx', 'python-pipx']);
+
 /** Linux installer of `python`; metadata and options in toolchains/python.ts. */
 export const pythonLinux: Installer = {
   async install(ic, choices) {
     const withUv = choiceBool(choices, 'uv');
     const withPipx = choiceBool(choices, 'pipx');
     const addons = choiceList(choices, 'addons');
-    requireApt(ic, 'python: this component');
+    const pm = requireLinuxPm(ic, 'python: this component');
 
     ic.logger.log('Installing Python 3 toolchain');
     await ic.runner.asRoot(
       [
-        aptInstall(
-          withPipx ? APT_PACKAGES : APT_PACKAGES.filter((p) => p !== 'pipx'),
+        linuxInstall(
+          pm,
+          {
+            [pm]: {
+              apt: APT_PACKAGES,
+              dnf: DNF_PACKAGES,
+              pacman: PACMAN_PACKAGES,
+            }[pm].filter((p) => withPipx || !PIPX_NAMES.has(p)),
+          },
+          'python',
         ),
         '# Debian/Ubuntu only ship pip3; provide the plain `pip` name too',
         'if ! command -v pip >/dev/null && command -v pip3 >/dev/null; then',
@@ -37,7 +72,7 @@ export const pythonLinux: Installer = {
         'fi',
         'python3 --version; pip --version',
       ].join('\n'),
-      'python: apt packages',
+      `python: ${pm} packages`,
     );
 
     if (withUv) {

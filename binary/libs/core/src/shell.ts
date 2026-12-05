@@ -100,11 +100,22 @@ export function addRcBlock(
   return lines.join('\n');
 }
 
+/** System rc files that get the profile.d hook: Debian/Ubuntu and Arch, or Fedora/RHEL (dnf). */
+export function profileHookFiles(pm?: string): readonly string[] {
+  return pm === 'dnf'
+    ? ['/etc/bashrc', '/etc/zshrc']
+    : ['/etc/bash.bashrc', '/etc/zsh/zshrc'];
+}
+
 /**
  * Write /etc/profile.d/devtools-<name>.sh and hook profile.d into the
  * interactive bash and zsh rc files (once). Runs as root.
  */
-export function writeProfile(name: string, body: string): string {
+export function writeProfile(
+  name: string,
+  body: string,
+  hookFiles: readonly string[] = profileHookFiles(),
+): string {
   assertName(name);
   const path = shQuote(profilePath(name));
   const content = body.replace(/\n+$/, '');
@@ -112,7 +123,7 @@ export function writeProfile(name: string, body: string): string {
     'install -d /etc/profile.d',
     `printf '%s\\n' ${shQuote(content)} > ${path}`,
     `chmod 644 ${path}`,
-    'for f in /etc/bash.bashrc /etc/zsh/zshrc; do',
+    `for f in ${hookFiles.join(' ')}; do`,
     '  [ -f "$f" ] || continue',
     `  grep -qF ${shQuote(PROFILE_HOOK_MARKER)} "$f" && continue`,
     `  printf '%s\\n' ${shQuote(PROFILE_HOOK_MARKER)} ${shQuote(PROFILE_HOOK_LINE)} >> "$f"`,
