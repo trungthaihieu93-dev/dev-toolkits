@@ -128,3 +128,17 @@ describe('powershellSyntaxErrors', () => {
     expect(errors?.[0]).toMatch(/^line \d+: /);
   });
 });
+
+describe('Invoke-Native argument passing', () => {
+  it.runIf(process.platform === 'win32')(
+    'passes tokens that look like its own parameters (-C, -Command) unchanged',
+    () => {
+      const out = runPs(
+        windowsScript(
+          'Invoke-Native cmd.exe /c echo -C -Command -Arguments ok',
+        ),
+      );
+      expect(out).toEqual({ stdout: '-C -Command -Arguments ok', status: 0 });
+    },
+  );
+});

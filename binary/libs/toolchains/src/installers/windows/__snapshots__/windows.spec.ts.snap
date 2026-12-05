@@ -1,0 +1,988 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Windows installers > android 1`] = `
+{
+  "calls": [
+    {
+      "as": "user",
+      "label": "install JDK for the Android SDK",
+      "script": "$jdk = @(Invoke-RestMethod -UseBasicParsing -Uri 'https://api.adoptium.net/v3/assets/latest/17/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse')[0].binary.package
+if (-not $jdk) { throw 'no Temurin 17 JDK for Windows' }
+& {
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    $zip = Join-Path $tmp 'download.zip'
+    $url = $jdk.link
+    Write-Output "Downloading $url"
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip
+    $expected = [string]($jdk.checksum)
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash
+    if (-not $expected -or $actual -ne $expected.Trim()) { throw "checksum mismatch for $url" }
+    $x = Join-Path $tmp 'x'
+    New-Item -ItemType Directory -Path $x | Out-Null
+    if (Get-Command tar.exe -ErrorAction SilentlyContinue) { Invoke-Native tar.exe -xf $zip -C $x } else { Expand-Archive -LiteralPath $zip -DestinationPath $x }
+    $top = @(Get-ChildItem -LiteralPath $x)
+    $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
+    $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\Temurin\\jdk-17')
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+    Move-Item -LiteralPath $src -Destination $dest
+  } finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}",
+    },
+    {
+      "as": "user",
+      "label": "install Android cmdline-tools (commandlinetools-win-11076708_latest.zip)",
+      "script": "& {
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    $zip = Join-Path $tmp 'download.zip'
+    $url = 'https://dl.google.com/android/repository/commandlinetools-win-11076708_latest.zip'
+    Write-Output "Downloading $url"
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip
+    $x = Join-Path $tmp 'x'
+    New-Item -ItemType Directory -Path $x | Out-Null
+    if (Get-Command tar.exe -ErrorAction SilentlyContinue) { Invoke-Native tar.exe -xf $zip -C $x } else { Expand-Archive -LiteralPath $zip -DestinationPath $x }
+    $top = @(Get-ChildItem -LiteralPath $x)
+    $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
+    $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Android\\Sdk\\cmdline-tools\\latest')
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+    Move-Item -LiteralPath $src -Destination $dest
+  } finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+$sdk = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Android\\Sdk')
+[Environment]::SetEnvironmentVariable('ANDROID_HOME', $sdk, 'User')
+$env:ANDROID_HOME = $sdk
+& {
+  $dir = '%LOCALAPPDATA%\\Android\\Sdk\\cmdline-tools\\latest\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')
+& {
+  $dir = '%LOCALAPPDATA%\\Android\\Sdk\\platform-tools'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')",
+    },
+    {
+      "as": "user",
+      "label": "install Android SDK packages",
+      "script": "$sdk = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Android\\Sdk')
+$sdkm = Join-Path $sdk 'cmdline-tools\\latest\\bin\\sdkmanager.bat'
+$env:JAVA_HOME = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\Temurin\\jdk-17')
+$yes = (1..100 | ForEach-Object { 'y' }) -join [Environment]::NewLine
+function Invoke-Sdk { $ErrorActionPreference = 'Continue'; $yes | & $sdkm "--sdk_root=$sdk" @args; if ($LASTEXITCODE -ne 0) { throw "sdkmanager $args failed with exit code $LASTEXITCODE" } }
+function Get-SdkList { $ErrorActionPreference = 'Continue'; (& $sdkm "--sdk_root=$sdk" --list) -join "\`n" }
+# Newest package id matching a regex (version-sorted).
+function Get-Newest([string]$list, [string]$pattern, [string]$what) { $m = @([regex]::Matches($list, $pattern) | ForEach-Object { $_.Value.Trim() } | Sort-Object -Unique { [version](($_ -split ';')[-1] -replace '[^0-9.]', '') }); if ($m.Count -eq 0) { throw "could not find $what in sdkmanager --list" }; $m[-1] }
+Invoke-Sdk --licenses | Out-Null
+$list = Get-SdkList
+$bt = Get-Newest $list 'build-tools;\\d+\\.\\d+\\.\\d+ ' 'build-tools'
+$pl = @([regex]::Matches($list, 'platforms;android-\\d+ ') | ForEach-Object { $_.Value.Trim() } | Sort-Object -Unique { [int](($_ -split '-')[-1]) })
+if ($pl.Count -eq 0) { throw 'could not find a platform in sdkmanager --list' }
+$pl = @($pl | Select-Object -Last 1)
+Write-Output "Installing platform-tools $bt $($pl -join ' ')"
+Invoke-Sdk 'platform-tools' $bt @pl",
+    },
+    {
+      "as": "user",
+      "label": "link Flutter to the Android SDK if present",
+      "script": "$sdk = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Android\\Sdk')
+if ((Get-Command flutter -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $sdk 'cmdline-tools\\latest\\bin\\sdkmanager.bat'))) { Invoke-Native flutter config --android-sdk $sdk }",
+    },
+    {
+      "as": "user",
+      "label": "install Android emulator + system image",
+      "script": "$sdk = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Android\\Sdk')
+$sdkm = Join-Path $sdk 'cmdline-tools\\latest\\bin\\sdkmanager.bat'
+$env:JAVA_HOME = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\Temurin\\jdk-17')
+$yes = (1..100 | ForEach-Object { 'y' }) -join [Environment]::NewLine
+function Invoke-Sdk { $ErrorActionPreference = 'Continue'; $yes | & $sdkm "--sdk_root=$sdk" @args; if ($LASTEXITCODE -ne 0) { throw "sdkmanager $args failed with exit code $LASTEXITCODE" } }
+function Get-SdkList { $ErrorActionPreference = 'Continue'; (& $sdkm "--sdk_root=$sdk" --list) -join "\`n" }
+# Newest package id matching a regex (version-sorted).
+function Get-Newest([string]$list, [string]$pattern, [string]$what) { $m = @([regex]::Matches($list, $pattern) | ForEach-Object { $_.Value.Trim() } | Sort-Object -Unique { [version](($_ -split ';')[-1] -replace '[^0-9.]', '') }); if ($m.Count -eq 0) { throw "could not find $what in sdkmanager --list" }; $m[-1] }
+$list = Get-SdkList
+$img = Get-Newest $list 'system-images;android-\\d+;google_apis;x86_64 ' 'a google_apis system image'
+Write-Output "Installing emulator $img"
+Invoke-Sdk 'emulator' $img",
+    },
+    {
+      "as": "user",
+      "label": "install Android NDK",
+      "script": "$sdk = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Android\\Sdk')
+$sdkm = Join-Path $sdk 'cmdline-tools\\latest\\bin\\sdkmanager.bat'
+$env:JAVA_HOME = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\Temurin\\jdk-17')
+$yes = (1..100 | ForEach-Object { 'y' }) -join [Environment]::NewLine
+function Invoke-Sdk { $ErrorActionPreference = 'Continue'; $yes | & $sdkm "--sdk_root=$sdk" @args; if ($LASTEXITCODE -ne 0) { throw "sdkmanager $args failed with exit code $LASTEXITCODE" } }
+function Get-SdkList { $ErrorActionPreference = 'Continue'; (& $sdkm "--sdk_root=$sdk" --list) -join "\`n" }
+# Newest package id matching a regex (version-sorted).
+function Get-Newest([string]$list, [string]$pattern, [string]$what) { $m = @([regex]::Matches($list, $pattern) | ForEach-Object { $_.Value.Trim() } | Sort-Object -Unique { [version](($_ -split ';')[-1] -replace '[^0-9.]', '') }); if ($m.Count -eq 0) { throw "could not find $what in sdkmanager --list" }; $m[-1] }
+$list = Get-SdkList
+$ndk = Get-Newest $list 'ndk;\\d+\\.\\d+\\.\\d+ ' 'an NDK'
+Write-Output "Installing $ndk"
+Invoke-Sdk $ndk",
+    },
+    {
+      "as": "user",
+      "label": "install Android CMake",
+      "script": "$sdk = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Android\\Sdk')
+$sdkm = Join-Path $sdk 'cmdline-tools\\latest\\bin\\sdkmanager.bat'
+$env:JAVA_HOME = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\Temurin\\jdk-17')
+$yes = (1..100 | ForEach-Object { 'y' }) -join [Environment]::NewLine
+function Invoke-Sdk { $ErrorActionPreference = 'Continue'; $yes | & $sdkm "--sdk_root=$sdk" @args; if ($LASTEXITCODE -ne 0) { throw "sdkmanager $args failed with exit code $LASTEXITCODE" } }
+function Get-SdkList { $ErrorActionPreference = 'Continue'; (& $sdkm "--sdk_root=$sdk" --list) -join "\`n" }
+# Newest package id matching a regex (version-sorted).
+function Get-Newest([string]$list, [string]$pattern, [string]$what) { $m = @([regex]::Matches($list, $pattern) | ForEach-Object { $_.Value.Trim() } | Sort-Object -Unique { [version](($_ -split ';')[-1] -replace '[^0-9.]', '') }); if ($m.Count -eq 0) { throw "could not find $what in sdkmanager --list" }; $m[-1] }
+$list = Get-SdkList
+$cm = Get-Newest $list 'cmake;\\d+\\.\\d+\\.\\d+ ' 'CMake'
+Write-Output "Installing $cm"
+Invoke-Sdk $cm",
+    },
+  ],
+  "warnings": [
+    "could not detect the latest Android cmdline-tools (offline); using commandlinetools-linux-11076708_latest.zip",
+  ],
+}
+`;
+
+exports[`Windows installers > bun-tools 1`] = `
+{
+  "calls": [
+    {
+      "as": "user",
+      "label": "bun-tools: bun add -g",
+      "script": "if (-not (Get-Command bun -ErrorAction SilentlyContinue)) { throw 'bun not found; install it with the nvm-bun toolchain' }
+$failed = @()
+foreach ($p in @('nx', 'turbo', 'expo', '@nestjs/cli', '@angular/cli', 'opencode-ai', '@openai/codex', 'cline', '@kilocode/cli')) {
+  Write-Output "--> bun add -g $p@latest"
+  & bun add -g "$p@latest"
+  if ($LASTEXITCODE -ne 0) { $failed += $p }
+}
+# let packages that download platform binaries in postinstall do so
+& bun pm -g trust --all | Out-Null
+if ($failed.Count -gt 0) { throw "FAILED packages: $($failed -join ' ')" }",
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`Windows installers > claude 1`] = `
+{
+  "calls": [
+    {
+      "as": "user",
+      "label": "claude: native installer",
+      "script": "Invoke-RestMethod -UseBasicParsing -Uri 'https://claude.ai/install.ps1' | Invoke-Expression
+Update-SessionPath
+Invoke-Native claude --version",
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`Windows installers > cpp 1`] = `
+{
+  "calls": [
+    {
+      "as": "root",
+      "label": "cpp: packages",
+      "script": "& winget install --id 'LLVM.LLVM' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: LLVM.LLVM' }
+& winget install --id 'Kitware.CMake' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Kitware.CMake' }
+& winget install --id 'Ninja-build.Ninja' --exact --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Ninja-build.Ninja' }
+& winget install --id 'mesonbuild.meson' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: mesonbuild.meson' }
+& winget install --id 'Ccache.Ccache' --exact --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Ccache.Ccache' }
+Update-SessionPath
+$vswhere = Join-Path \${env:ProgramFiles(x86)} 'Microsoft Visual Studio\\Installer\\vswhere.exe'
+if (-not ((Test-Path -LiteralPath $vswhere) -and (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath))) {
+  Write-Warning 'cpp: no MSVC build tools found; install Visual Studio Build Tools with the C++ workload: winget install --id Microsoft.VisualStudio.2022.BuildTools --exact --override "--wait --quiet --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"'
+}
+Invoke-Native clang --version",
+    },
+    {
+      "as": "root",
+      "label": "cpp: cppcheck",
+      "script": "& winget install --id 'Cppcheck.Cppcheck' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Cppcheck.Cppcheck' }
+Update-SessionPath",
+    },
+    {
+      "as": "user",
+      "label": "cpp: conan",
+      "script": "if (Get-Command uv -ErrorAction SilentlyContinue) { Invoke-Native uv tool install conan }
+elseif (Get-Command pipx -ErrorAction SilentlyContinue) { Invoke-Native pipx install conan }
+else { throw 'conan needs uv or pipx (python toolchain)' }
+Update-SessionPath
+Invoke-Native conan --version",
+    },
+    {
+      "as": "user",
+      "label": "cpp: vcpkg",
+      "script": "if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'vcpkg needs git' }
+$root = [Environment]::ExpandEnvironmentVariables('%USERPROFILE%\\.vcpkg')
+if (Test-Path -LiteralPath (Join-Path $root '.git')) { Invoke-Native git -C $root pull --ff-only }
+else { Invoke-Native git clone https://github.com/microsoft/vcpkg.git $root }
+Invoke-Native (Join-Path $root 'bootstrap-vcpkg.bat') -disableMetrics
+[Environment]::SetEnvironmentVariable('VCPKG_ROOT', $root, 'User')
+$env:VCPKG_ROOT = $root
+& {
+  $dir = '%USERPROFILE%\\.vcpkg'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')
+Invoke-Native vcpkg version",
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`Windows installers > docker 1`] = `
+{
+  "calls": [
+    {
+      "as": "root",
+      "label": "docker: Docker Desktop",
+      "script": "& winget install --id 'Docker.DockerDesktop' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Docker.DockerDesktop' }
+Update-SessionPath
+if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { Write-Warning 'Docker Desktop needs WSL 2: run wsl --install, then restart' }
+Write-Output 'Start Docker Desktop once to finish its setup; docker is available in new terminals.'",
+    },
+    {
+      "as": "user",
+      "label": "docker: lazydocker",
+      "script": "& {
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    $file = Join-Path $tmp 'lazydocker_0.25.2_Windows_x86_64.zip'
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jesseduffield/lazydocker/releases/download/v0.25.2/lazydocker_0.25.2_Windows_x86_64.zip' -OutFile $file
+    $sumsFile = Join-Path $tmp 'checksums'
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jesseduffield/lazydocker/releases/download/v0.25.2/checksums.txt' -OutFile $sumsFile
+    $sums = @(Get-Content -LiteralPath $sumsFile | Where-Object { $_.Trim() })
+    $expected = $null
+    foreach ($line in $sums) {
+      $f = -split $line
+      if ($f.Count -ge 2 -and $f[1].TrimStart('*') -eq 'lazydocker_0.25.2_Windows_x86_64.zip') { $expected = $f[0]; break }
+    }
+    if (-not $expected -and $sums.Count -ge 1 -and (-split $sums[0]).Count -eq 1) { $expected = (-split $sums[0])[0] }
+    if (-not $expected) { throw 'no sha256 for lazydocker_0.25.2_Windows_x86_64.zip in https://github.com/jesseduffield/lazydocker/releases/download/v0.25.2/checksums.txt' }
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
+    if ($actual -ne $expected) { throw 'sha256 mismatch for lazydocker_0.25.2_Windows_x86_64.zip' }
+    Expand-Archive -LiteralPath $file -DestinationPath (Join-Path $tmp 'x')
+    $src = Join-Path (Join-Path $tmp 'x') 'lazydocker.exe'
+    $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\dev-toolchain\\bin')
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    Copy-Item -LiteralPath $src -Destination (Join-Path $dest 'lazydocker.exe') -Force
+  } finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+& {
+  $dir = '%LOCALAPPDATA%\\Programs\\dev-toolchain\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')",
+    },
+    {
+      "as": "user",
+      "label": "docker: dive",
+      "script": "& {
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    $file = Join-Path $tmp 'dive_0.13.1_windows_amd64.zip'
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_windows_amd64.zip' -OutFile $file
+    $sumsFile = Join-Path $tmp 'checksums'
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_checksums.txt' -OutFile $sumsFile
+    $sums = @(Get-Content -LiteralPath $sumsFile | Where-Object { $_.Trim() })
+    $expected = $null
+    foreach ($line in $sums) {
+      $f = -split $line
+      if ($f.Count -ge 2 -and $f[1].TrimStart('*') -eq 'dive_0.13.1_windows_amd64.zip') { $expected = $f[0]; break }
+    }
+    if (-not $expected -and $sums.Count -ge 1 -and (-split $sums[0]).Count -eq 1) { $expected = (-split $sums[0])[0] }
+    if (-not $expected) { throw 'no sha256 for dive_0.13.1_windows_amd64.zip in https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_checksums.txt' }
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
+    if ($actual -ne $expected) { throw 'sha256 mismatch for dive_0.13.1_windows_amd64.zip' }
+    Expand-Archive -LiteralPath $file -DestinationPath (Join-Path $tmp 'x')
+    $src = Join-Path (Join-Path $tmp 'x') 'dive.exe'
+    $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\dev-toolchain\\bin')
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    Copy-Item -LiteralPath $src -Destination (Join-Path $dest 'dive.exe') -Force
+  } finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+& {
+  $dir = '%LOCALAPPDATA%\\Programs\\dev-toolchain\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')",
+    },
+    {
+      "as": "user",
+      "label": "docker: hadolint",
+      "script": "& {
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    $file = Join-Path $tmp 'hadolint-windows-x86_64.exe'
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-windows-x86_64.exe' -OutFile $file
+    $sumsFile = Join-Path $tmp 'checksums'
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/hadolint/hadolint/releases/download/v2.15.1/checksums.sha256' -OutFile $sumsFile
+    $sums = @(Get-Content -LiteralPath $sumsFile | Where-Object { $_.Trim() })
+    $expected = $null
+    foreach ($line in $sums) {
+      $f = -split $line
+      if ($f.Count -ge 2 -and $f[1].TrimStart('*') -eq 'hadolint-windows-x86_64.exe') { $expected = $f[0]; break }
+    }
+    if (-not $expected -and $sums.Count -ge 1 -and (-split $sums[0]).Count -eq 1) { $expected = (-split $sums[0])[0] }
+    if (-not $expected) { throw 'no sha256 for hadolint-windows-x86_64.exe in https://github.com/hadolint/hadolint/releases/download/v2.15.1/checksums.sha256' }
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
+    if ($actual -ne $expected) { throw 'sha256 mismatch for hadolint-windows-x86_64.exe' }
+    $src = $file
+    $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\dev-toolchain\\bin')
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    Copy-Item -LiteralPath $src -Destination (Join-Path $dest 'hadolint.exe') -Force
+  } finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+& {
+  $dir = '%LOCALAPPDATA%\\Programs\\dev-toolchain\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')",
+    },
+  ],
+  "warnings": [
+    "docker: could not resolve the latest jesseduffield/lazydocker release (offline); using v0.25.2",
+    "docker: could not resolve the latest wagoodman/dive release (offline); using v0.13.1",
+    "docker: could not resolve the latest hadolint/hadolint release (offline); using v2.15.1",
+  ],
+}
+`;
+
+exports[`Windows installers > flutter 1`] = `
+{
+  "calls": [
+    {
+      "as": "user",
+      "label": "clone Flutter (stable)",
+      "script": "if (-not (Get-Command 'git' -ErrorAction SilentlyContinue)) { throw 'flutter needs git (installed with the base packages)' }
+$dir = [Environment]::ExpandEnvironmentVariables('%SystemDrive%\\src\\flutter')
+if (Test-Path -LiteralPath (Join-Path $dir '.git')) {
+  Invoke-Native git -C $dir fetch origin 'stable'
+  Invoke-Native git -C $dir checkout 'stable'
+  Invoke-Native git -C $dir pull --ff-only origin 'stable'
+} else {
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dir) | Out-Null
+  Invoke-Native git clone -b 'stable' 'https://github.com/flutter/flutter.git' $dir
+}
+& {
+  $dir = '%SystemDrive%\\src\\flutter\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')
+Invoke-Native flutter precache
+Invoke-Native flutter --version",
+    },
+    {
+      "as": "user",
+      "label": "link Flutter to the Android SDK if present",
+      "script": "$sdk = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Android\\Sdk')
+if ((Get-Command flutter -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $sdk 'cmdline-tools\\latest\\bin\\sdkmanager.bat'))) { Invoke-Native flutter config --android-sdk $sdk }",
+    },
+    {
+      "as": "user",
+      "label": "enable Flutter web",
+      "script": "Invoke-Native flutter config --enable-web",
+    },
+    {
+      "as": "user",
+      "label": "install fvm",
+      "script": "Invoke-Native dart pub global activate fvm
+& {
+  $dir = '%LOCALAPPDATA%\\Pub\\Cache\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')
+Invoke-Native fvm --version",
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`Windows installers > go 1`] = `
+{
+  "calls": [
+    {
+      "as": "user",
+      "label": "go: download + install",
+      "script": "$rel = @(Invoke-RestMethod -UseBasicParsing -Uri 'https://go.dev/dl/?mode=json')[0]
+$file = @($rel.files | Where-Object { $_.os -eq 'windows' -and $_.arch -eq 'amd64' -and $_.kind -eq 'archive' })[0]
+if (-not $file) { throw 'no Go zip for windows/amd64 on go.dev' }
+Write-Output "Installing $($rel.version) ($($file.arch))"
+& {
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    $zip = Join-Path $tmp 'download.zip'
+    $url = "https://go.dev/dl/$($file.filename)"
+    Write-Output "Downloading $url"
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip
+    $expected = [string]($file.sha256)
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash
+    if (-not $expected -or $actual -ne $expected.Trim()) { throw "checksum mismatch for $url" }
+    $x = Join-Path $tmp 'x'
+    New-Item -ItemType Directory -Path $x | Out-Null
+    if (Get-Command tar.exe -ErrorAction SilentlyContinue) { Invoke-Native tar.exe -xf $zip -C $x } else { Expand-Archive -LiteralPath $zip -DestinationPath $x }
+    $top = @(Get-ChildItem -LiteralPath $x)
+    $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
+    $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\Go')
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+    Move-Item -LiteralPath $src -Destination $dest
+  } finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+& {
+  $dir = '%LOCALAPPDATA%\\Programs\\Go\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')
+& {
+  $dir = '%USERPROFILE%\\go\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')
+Invoke-Native go version",
+    },
+    {
+      "as": "user",
+      "label": "go: gopls",
+      "script": "Invoke-Native go install 'golang.org/x/tools/gopls@latest'",
+    },
+    {
+      "as": "user",
+      "label": "go: golangci-lint",
+      "script": "& {
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    $file = Join-Path $tmp 'golangci-lint-2.15.0-windows-amd64.zip'
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/golangci/golangci-lint/releases/download/v2.15.0/golangci-lint-2.15.0-windows-amd64.zip' -OutFile $file
+    $sumsFile = Join-Path $tmp 'checksums'
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/golangci/golangci-lint/releases/download/v2.15.0/golangci-lint-2.15.0-checksums.txt' -OutFile $sumsFile
+    $sums = @(Get-Content -LiteralPath $sumsFile | Where-Object { $_.Trim() })
+    $expected = $null
+    foreach ($line in $sums) {
+      $f = -split $line
+      if ($f.Count -ge 2 -and $f[1].TrimStart('*') -eq 'golangci-lint-2.15.0-windows-amd64.zip') { $expected = $f[0]; break }
+    }
+    if (-not $expected -and $sums.Count -ge 1 -and (-split $sums[0]).Count -eq 1) { $expected = (-split $sums[0])[0] }
+    if (-not $expected) { throw 'no sha256 for golangci-lint-2.15.0-windows-amd64.zip in https://github.com/golangci/golangci-lint/releases/download/v2.15.0/golangci-lint-2.15.0-checksums.txt' }
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
+    if ($actual -ne $expected) { throw 'sha256 mismatch for golangci-lint-2.15.0-windows-amd64.zip' }
+    Expand-Archive -LiteralPath $file -DestinationPath (Join-Path $tmp 'x')
+    $src = Join-Path (Join-Path $tmp 'x') 'golangci-lint-2.15.0-windows-amd64/golangci-lint.exe'
+    $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\dev-toolchain\\bin')
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    Copy-Item -LiteralPath $src -Destination (Join-Path $dest 'golangci-lint.exe') -Force
+  } finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+& {
+  $dir = '%LOCALAPPDATA%\\Programs\\dev-toolchain\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')
+Invoke-Native golangci-lint --version",
+    },
+    {
+      "as": "user",
+      "label": "go: delve",
+      "script": "Invoke-Native go install 'github.com/go-delve/delve/cmd/dlv@latest'",
+    },
+  ],
+  "warnings": [
+    "go: could not resolve the latest golangci/golangci-lint release (offline); using v2.15.0",
+  ],
+}
+`;
+
+exports[`Windows installers > java 1`] = `
+{
+  "calls": [
+    {
+      "as": "user",
+      "label": "install Temurin JDK 21",
+      "script": "$jdk = @(Invoke-RestMethod -UseBasicParsing -Uri 'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse')[0].binary.package
+if (-not $jdk) { throw 'no Temurin 21 JDK for Windows' }
+& {
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    $zip = Join-Path $tmp 'download.zip'
+    $url = $jdk.link
+    Write-Output "Downloading $url"
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip
+    $expected = [string]($jdk.checksum)
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash
+    if (-not $expected -or $actual -ne $expected.Trim()) { throw "checksum mismatch for $url" }
+    $x = Join-Path $tmp 'x'
+    New-Item -ItemType Directory -Path $x | Out-Null
+    if (Get-Command tar.exe -ErrorAction SilentlyContinue) { Invoke-Native tar.exe -xf $zip -C $x } else { Expand-Archive -LiteralPath $zip -DestinationPath $x }
+    $top = @(Get-ChildItem -LiteralPath $x)
+    $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
+    $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\Temurin\\jdk-21')
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+    Move-Item -LiteralPath $src -Destination $dest
+  } finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}",
+    },
+    {
+      "as": "user",
+      "label": "set default JDK 21",
+      "script": "$jh = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\Temurin\\jdk-21')
+[Environment]::SetEnvironmentVariable('JAVA_HOME', $jh, 'User')
+$env:JAVA_HOME = $jh
+& {
+  $dir = '%JAVA_HOME%\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')
+Invoke-Native java -version",
+    },
+    {
+      "as": "user",
+      "label": "install Maven",
+      "script": "[xml]$meta = ([Text.Encoding]::UTF8.GetString((Invoke-WebRequest -UseBasicParsing -Uri 'https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/maven-metadata.xml').RawContentStream.ToArray()))
+$mv = @($meta.metadata.versioning.versions.version | Where-Object { $_ -match '^3\\.\\d+\\.\\d+$' } | Sort-Object { [version]$_ })[-1]
+if (-not $mv) { throw 'could not determine the latest Maven 3 release' }
+Write-Output "Maven $mv"
+& {
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    $zip = Join-Path $tmp 'download.zip'
+    $url = "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$mv/apache-maven-$mv-bin.zip"
+    Write-Output "Downloading $url"
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip
+    $expected = [string]((-split ([Text.Encoding]::UTF8.GetString((Invoke-WebRequest -UseBasicParsing -Uri "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$mv/apache-maven-$mv-bin.zip.sha512").RawContentStream.ToArray())))[0])
+    $actual = (Get-FileHash -Algorithm SHA512 -LiteralPath $zip).Hash
+    if (-not $expected -or $actual -ne $expected.Trim()) { throw "checksum mismatch for $url" }
+    $x = Join-Path $tmp 'x'
+    New-Item -ItemType Directory -Path $x | Out-Null
+    if (Get-Command tar.exe -ErrorAction SilentlyContinue) { Invoke-Native tar.exe -xf $zip -C $x } else { Expand-Archive -LiteralPath $zip -DestinationPath $x }
+    $top = @(Get-ChildItem -LiteralPath $x)
+    $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
+    $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\maven')
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+    Move-Item -LiteralPath $src -Destination $dest
+  } finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+& {
+  $dir = '%LOCALAPPDATA%\\Programs\\maven\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')
+Invoke-Native mvn -version",
+    },
+    {
+      "as": "user",
+      "label": "install Gradle",
+      "script": "& {
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('n'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    $zip = Join-Path $tmp 'download.zip'
+    $url = 'https://services.gradle.org/distributions/gradle-9.2.0-bin.zip'
+    Write-Output "Downloading $url"
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip
+    $expected = [string]((-split ([Text.Encoding]::UTF8.GetString((Invoke-WebRequest -UseBasicParsing -Uri 'https://services.gradle.org/distributions/gradle-9.2.0-bin.zip.sha256').RawContentStream.ToArray())))[0])
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash
+    if (-not $expected -or $actual -ne $expected.Trim()) { throw "checksum mismatch for $url" }
+    $x = Join-Path $tmp 'x'
+    New-Item -ItemType Directory -Path $x | Out-Null
+    if (Get-Command tar.exe -ErrorAction SilentlyContinue) { Invoke-Native tar.exe -xf $zip -C $x } else { Expand-Archive -LiteralPath $zip -DestinationPath $x }
+    $top = @(Get-ChildItem -LiteralPath $x)
+    $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
+    $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\gradle')
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+    Move-Item -LiteralPath $src -Destination $dest
+  } finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+& {
+  $dir = '%LOCALAPPDATA%\\Programs\\gradle\\bin'
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+  try {
+    $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $entries = @($raw -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir) {
+      $key.SetValue('Path', (@($entries) + $dir) -join ';', [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    }
+  } finally { $key.Close() }
+  $expanded = [Environment]::ExpandEnvironmentVariables($dir)
+  if (($env:Path -split ';') -notcontains $expanded) { $env:Path = "$env:Path;$expanded" }
+}
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', '1', 'User')
+[Environment]::SetEnvironmentVariable('DEV_TOOLCHAIN_REFRESH', $null, 'User')
+Invoke-Native gradle --version",
+    },
+  ],
+  "warnings": [
+    "could not resolve the latest Gradle release (offline); using 9.2.0",
+  ],
+}
+`;
+
+exports[`Windows installers > nvm-bun 1`] = `
+{
+  "calls": [
+    {
+      "as": "user",
+      "label": "nvm-bun: bun",
+      "script": "Invoke-RestMethod -UseBasicParsing -Uri 'https://bun.sh/install.ps1' | Invoke-Expression
+Update-SessionPath
+Invoke-Native bun --version",
+    },
+    {
+      "as": "user",
+      "label": "nvm-bun: nvm-windows",
+      "script": "& winget install --id 'CoreyButler.NVMforWindows' --exact --scope user --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: CoreyButler.NVMforWindows' }
+Update-SessionPath",
+    },
+    {
+      "as": "root",
+      "label": "nvm-bun: node (nvm use needs an elevated terminal)",
+      "script": "foreach ($n in 'NVM_HOME', 'NVM_SYMLINK') { $val = [Environment]::GetEnvironmentVariable($n, 'User'); if (-not $val) { $val = [Environment]::GetEnvironmentVariable($n, 'Machine') }; if ($val) { Set-Item -LiteralPath "Env:$n" -Value $val } }
+$idx = Invoke-RestMethod -UseBasicParsing -Uri 'https://nodejs.org/dist/index.json'
+$v = @($idx | Where-Object { $_.lts })[0].version
+$v = $v.TrimStart('v')
+Write-Output "Node $v"
+Invoke-Native nvm install $v
+Invoke-Native nvm use $v
+Update-SessionPath
+Invoke-Native node --version",
+    },
+    {
+      "as": "user",
+      "label": "nvm-bun: pnpm",
+      "script": "foreach ($n in 'NVM_HOME', 'NVM_SYMLINK') { $val = [Environment]::GetEnvironmentVariable($n, 'User'); if (-not $val) { $val = [Environment]::GetEnvironmentVariable($n, 'Machine') }; if ($val) { Set-Item -LiteralPath "Env:$n" -Value $val } }
+if (-not (Get-Command corepack -ErrorAction SilentlyContinue)) { Invoke-Native npm install -g corepack; Update-SessionPath }
+Invoke-Native corepack enable pnpm
+$env:COREPACK_ENABLE_DOWNLOAD_PROMPT = '0'
+Invoke-Native pnpm --version",
+    },
+    {
+      "as": "user",
+      "label": "nvm-bun: yarn",
+      "script": "foreach ($n in 'NVM_HOME', 'NVM_SYMLINK') { $val = [Environment]::GetEnvironmentVariable($n, 'User'); if (-not $val) { $val = [Environment]::GetEnvironmentVariable($n, 'Machine') }; if ($val) { Set-Item -LiteralPath "Env:$n" -Value $val } }
+if (-not (Get-Command corepack -ErrorAction SilentlyContinue)) { Invoke-Native npm install -g corepack; Update-SessionPath }
+Invoke-Native corepack enable yarn
+$env:COREPACK_ENABLE_DOWNLOAD_PROMPT = '0'
+Invoke-Native yarn --version",
+    },
+    {
+      "as": "user",
+      "label": "nvm-bun: typescript",
+      "script": "foreach ($n in 'NVM_HOME', 'NVM_SYMLINK') { $val = [Environment]::GetEnvironmentVariable($n, 'User'); if (-not $val) { $val = [Environment]::GetEnvironmentVariable($n, 'Machine') }; if ($val) { Set-Item -LiteralPath "Env:$n" -Value $val } }
+Invoke-Native npm install -g typescript tsx
+Update-SessionPath
+Invoke-Native tsc --version
+Invoke-Native tsx --version",
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`Windows installers > pyenv 1`] = `
+{
+  "calls": [
+    {
+      "as": "user",
+      "label": "pyenv: install",
+      "script": "if (Get-Command pyenv -ErrorAction SilentlyContinue) {
+  Invoke-Native pyenv update
+} else {
+  $f = Join-Path ([IO.Path]::GetTempPath()) 'install-pyenv-win.ps1'
+  Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/pyenv-win/pyenv-win/master/pyenv-win/install-pyenv-win.ps1' -OutFile $f
+  & $f
+  Remove-Item -LiteralPath $f -Force
+  foreach ($n in 'PYENV', 'PYENV_ROOT', 'PYENV_HOME') { Set-Item -LiteralPath "Env:$n" -Value ([Environment]::GetEnvironmentVariable($n, 'User')) }
+  Update-SessionPath
+}
+Invoke-Native pyenv --version",
+    },
+    {
+      "as": "user",
+      "label": "pyenv: python",
+      "script": "$list = @(& pyenv install --list | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^3\\.\\d+\\.\\d+$' } | Sort-Object { [version]$_ })
+$minors = @($list | ForEach-Object { ([version]$_).Minor } | Select-Object -Unique)
+if ($minors.Count -lt 1) { throw "pyenv: found $($minors.Count) stable CPython 3.x minor(s), need 1" }
+$minor = $minors[$minors.Count - 1]
+$ver = @($list | Where-Object { ([version]$_).Minor -eq $minor })[-1]
+Write-Output "pyenv: installing Python $ver"
+Invoke-Native pyenv install $ver
+Invoke-Native pyenv global $ver
+Invoke-Native pyenv version",
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`Windows installers > python 1`] = `
+{
+  "calls": [
+    {
+      "as": "user",
+      "label": "python: winget",
+      "script": "& winget install --id 'Python.Python.3.14' --exact --scope user --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Python.Python.3.14' }
+Update-SessionPath
+$py = Join-Path $env:LOCALAPPDATA 'Programs\\Python\\Python314\\python.exe'
+if (-not (Test-Path -LiteralPath $py)) { throw 'python.exe not found after the winget install' }
+Invoke-Native $py --version
+Invoke-Native $py -m pip --version",
+    },
+    {
+      "as": "user",
+      "label": "python: uv",
+      "script": "Invoke-RestMethod -UseBasicParsing -Uri 'https://astral.sh/uv/install.ps1' | Invoke-Expression
+Update-SessionPath
+Invoke-Native uv --version",
+    },
+    {
+      "as": "user",
+      "label": "python: pipx",
+      "script": "$py = Join-Path $env:LOCALAPPDATA 'Programs\\Python\\Python314\\python.exe'
+Invoke-Native $py -m pip install --user --upgrade pipx
+Invoke-Native $py -m pipx ensurepath
+Update-SessionPath",
+    },
+    {
+      "as": "user",
+      "label": "python: ruff",
+      "script": "Invoke-Native uv tool install 'ruff'",
+    },
+    {
+      "as": "user",
+      "label": "python: poetry",
+      "script": "Invoke-Native uv tool install 'poetry'",
+    },
+    {
+      "as": "user",
+      "label": "python: pre-commit",
+      "script": "Invoke-Native uv tool install 'pre-commit'",
+    },
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`Windows installers > rust 1`] = `
+{
+  "calls": [
+    {
+      "as": "user",
+      "label": "rust: rustup",
+      "script": "$vswhere = Join-Path \${env:ProgramFiles(x86)} 'Microsoft Visual Studio\\Installer\\vswhere.exe'
+$msvc = (Get-Command link.exe -ErrorAction SilentlyContinue) -or ((Test-Path -LiteralPath $vswhere) -and (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath))
+if (-not $msvc) { Write-Warning 'rust: no MSVC build tools found; install the cpp toolchain or Visual Studio Build Tools (C++ workload) before building crates' }
+if (Get-Command rustup -ErrorAction SilentlyContinue) {
+  & rustup self update
+  Invoke-Native rustup update 'stable'
+} else {
+  $exe = Join-Path ([IO.Path]::GetTempPath()) 'rustup-init.exe'
+  Invoke-WebRequest -UseBasicParsing -Uri 'https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe' -OutFile $exe
+  $expected = (-split ([Text.Encoding]::UTF8.GetString((Invoke-WebRequest -UseBasicParsing -Uri 'https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe.sha256').RawContentStream.ToArray())))[0]
+  if ((Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash -ne $expected) { throw 'checksum mismatch for rustup-init.exe' }
+  Invoke-Native $exe -y --profile default --default-toolchain 'stable'
+  Remove-Item -LiteralPath $exe -Force
+  Update-SessionPath
+}
+Invoke-Native rustup default 'stable'
+Invoke-Native rustup component add 'clippy' 'rustfmt' 'rust-analyzer'
+Invoke-Native rustc --version
+Invoke-Native cargo --version",
+    },
+    {
+      "as": "user",
+      "label": "rust: cargo-nextest",
+      "script": "Invoke-Native cargo install --locked 'cargo-nextest'",
+    },
+    {
+      "as": "user",
+      "label": "rust: cargo-watch",
+      "script": "Invoke-Native cargo install --locked 'cargo-watch'",
+    },
+    {
+      "as": "user",
+      "label": "rust: cargo-edit",
+      "script": "Invoke-Native cargo install --locked 'cargo-edit'",
+    },
+  ],
+  "warnings": [],
+}
+`;

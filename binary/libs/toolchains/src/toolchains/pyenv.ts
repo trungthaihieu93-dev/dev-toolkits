@@ -28,6 +28,8 @@ export const pyenv: ToolchainSpec = {
       key: 'addons',
       kind: 'multi',
       label: 'Add-ons',
+      // pyenv-win has no plugins.
+      platforms: ['linux', 'macos'],
       choices: [
         {
           value: 'pyenv-virtualenv',

@@ -13,10 +13,14 @@ export interface PackageStep {
   script: string;
 }
 
-/** A winget package id and the scope it installs in (default user). */
+/**
+ * A winget package id and the scope it installs in (default user). Use
+ * `any` for packages whose manifest declares no scope (portable zips): no
+ * --scope flag is passed then.
+ */
 export interface WingetPackage {
   id: string;
-  scope?: 'user' | 'machine';
+  scope?: 'user' | 'machine' | 'any';
 }
 
 /** Package names per manager; a manager without an entry is unsupported. */
@@ -63,7 +67,7 @@ export function wingetInstall(pkgs: readonly WingetPackage[]): string {
     if (!WINGET_ID_RE.test(id))
       throw new Error(`invalid winget id: ${JSON.stringify(id)}`);
     lines.push(
-      `& winget install --id ${psQuote(id)} --exact --scope ${scope} --silent --accept-source-agreements --accept-package-agreements --disable-interactivity`,
+      `& winget install --id ${psQuote(id)} --exact${scope === 'any' ? '' : ` --scope ${scope}`} --silent --accept-source-agreements --accept-package-agreements --disable-interactivity`,
       `if ($LASTEXITCODE -ne 0 -and @(${WINGET_OK_CODES.join(', ')}) -notcontains $LASTEXITCODE) { Write-Warning ${psQuote(`skipped: ${id}`)} }`,
     );
   }
