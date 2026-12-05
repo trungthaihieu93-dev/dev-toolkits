@@ -1,7 +1,7 @@
 ---
 phase: 9
 title: "CI matrix and release"
-status: pending
+status: in-progress
 priority: P1
 effort: "8h"
 dependencies: [7, 8]
@@ -50,3 +50,8 @@ These amendments come from `reports/red-team-review.md`. Where they conflict wit
 - **Release guard (blocker fix).** The release job skips any package with `"private": true` (set in phase 1). The first `dev-toolchain` publish is a maintainer action: remove `private`, publish with `NPM_TOKEN`, and only then configure the npm trusted publisher (it can't be configured before the package exists). Fix every `main` reference in the CI (the push trigger, the `nx-set-shas` `main-branch-name: main` at `ci.yml:74`, and the release `if:`) together with the trigger fix.
 - **Windows steps** use `shell: bash` (Git Bash on runners) for the existing POSIX step scripts, or are rewritten in pwsh.
 - **Non-admin Windows path.** Hosted Windows runners are elevated, so the refusal path is covered by unit tests plus a manual check on a standard account, recorded in the PR. CI covers the elevated path.
+
+## Implementation notes
+- Done in `044d65d`: master everywhere (CI and the docs deploy, which maps master to the Pages production branch `main`), `os-matrix` (macOS and Windows: lint, test, build, e2e), node-compat on three OSes, Linux smoke in ubuntu/fedora/arch containers, `smoke-desktop` (macOS and Windows real installs on master, manual runs or PRs labelled `smoke`), the private-package release guard, `probe-packages.yml`, and `.gitattributes` with LF everywhere.
+- Open: the workflows have only been parsed locally (YAML), not run. The phase is complete once a GitHub Actions run on the branch is green; that needs the branch pushed.
+- Not done on purpose: the version bump to 0.2.0 and removing `private` are the maintainer's first-release action (AGENTS.md "Release").

@@ -44,8 +44,8 @@ All 13 toolchain ids keep working on Linux. On macOS all 13 are supported (Docke
 | 6 | [Windows winget installers](./phase-06-windows-winget-installers.md) | Completed |
 | 7 | [CLI integration](./phase-07-cli-integration.md) | Completed |
 | 8 | [td cross-platform](./phase-08-td-cross-platform.md) | Pending |
-| 9 | [CI matrix and release](./phase-09-ci-matrix-and-release.md) | Pending |
-| 10 | [Docs site and guides](./phase-10-docs-site-and-guides.md) | Pending |
+| 9 | [CI matrix and release](./phase-09-ci-matrix-and-release.md) | In progress |
+| 10 | [Docs site and guides](./phase-10-docs-site-and-guides.md) | Completed |
 
 Dependencies: 1 → 2 → 3 → {4, 5, 6 in parallel; their file ownership is disjoint} → 7 → 9 → 10. Phase 8 depends on 2 and can run in parallel with 3–7.
 

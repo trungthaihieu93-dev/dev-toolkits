@@ -1,7 +1,7 @@
 ---
 phase: 10
 title: "Docs site and guides"
-status: pending
+status: completed
 priority: P2
 effort: "8h"
 dependencies: [7, 9]
@@ -41,3 +41,8 @@ The docs site, READMEs and agent guide describe dev-toolchain on Linux, macOS an
 These amendments come from `reports/red-team-review.md`. Where they conflict with the text above, they win.
 
 - The generator runs `list --json` (never filtered by platform, see phase 7), so docs built on Linux CI include the macOS and Windows availability.
+
+## Implementation notes
+- Pages: `overview`, `usage`, `how-it-works`, `troubleshooting` (shared, with OS tabs where behaviour differs), `{linux,macos,windows}/{prerequisites,quick-start}`, and the generated `/toolchains/<id>/` pages with a Platforms line and "(X only)" markers on options and choices. Redirects cover every old `/ubuntu/...` URL, including the 13 toolchain pages.
+- Verified: `bun test` (31), `bun run check` (0 errors) and `bun run build` (26 pages, all internal links valid), with the redirect pages present in the build output.
+- td's README is updated with the td phase (8).
