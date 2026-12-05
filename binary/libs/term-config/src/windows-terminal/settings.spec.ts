@@ -11,7 +11,7 @@ import {
 } from './settings';
 
 const fixture = readFileSync(
-  join(__dirname, '..', '__fixtures__', 'windows-terminal-settings.json'),
+  join(__dirname, '..', '__fixtures__', 'windows-terminal-settings.jsonc.txt'),
   'utf8',
 );
 const POWERSHELL = '{61c54bbd-c2c6-5271-96e7-009a87ff44bf}';

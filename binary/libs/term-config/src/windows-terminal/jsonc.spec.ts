@@ -10,7 +10,7 @@ import {
 } from './jsonc';
 
 const fixture = readFileSync(
-  join(__dirname, '..', '__fixtures__', 'windows-terminal-settings.json'),
+  join(__dirname, '..', '__fixtures__', 'windows-terminal-settings.jsonc.txt'),
   'utf8',
 );
 

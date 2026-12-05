@@ -22,7 +22,7 @@ import { createSessionStore } from '../session';
 const PORT = 4777;
 const WT_FIXTURE = join(
   import.meta.dirname,
-  '../../../../../libs/term-config/src/__fixtures__/windows-terminal-settings.json',
+  '../../../../../libs/term-config/src/__fixtures__/windows-terminal-settings.jsonc.txt',
 );
 const CMD = '{0caa0dad-35be-5f56-a8ff-afceeeaa6101}';
 
