@@ -48,9 +48,9 @@ export const cpp: ToolchainSpec = {
       kind: 'multi',
       label: 'Add-ons',
       choices: [
-        { value: 'cppcheck', label: 'cppcheck', hint: 'apt' },
+        { value: 'cppcheck', label: 'cppcheck', hint: 'static analysis' },
         { value: 'conan', label: 'conan', hint: 'uv tool install' },
-        { value: 'vcpkg', label: 'vcpkg', hint: '~/.vcpkg' },
+        { value: 'vcpkg', label: 'vcpkg', hint: 'in your home folder' },
       ],
       default: ['cppcheck'],
     },

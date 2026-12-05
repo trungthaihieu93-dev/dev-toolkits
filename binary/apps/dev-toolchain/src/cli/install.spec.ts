@@ -5,10 +5,12 @@ import {
   RecordingRunner,
 } from '@dev-toolchain/core';
 import {
+  catalog,
   defineToolchain,
   testPlatforms,
   type Toolchain,
 } from '@dev-toolchain/toolchains';
+import type { ProgramDeps } from './program';
 import { spyCatalog, testCtx, testDeps } from '../testing/helpers';
 import { RELOGIN_NOTE } from './execute';
 import { BUN_TOOLS_NEEDS_BUN, NO_TTY_MESSAGE, runInstall } from './install';
@@ -290,19 +292,22 @@ describe('runInstall: execution', () => {
     expect(deps.err.text).toContain('apt-get update failed');
   });
 
-  it('warns without apt and needs curl', async () => {
-    const deps = testDeps({ catalog: fakes, hasApt: () => false });
+  it('warns without a package manager and needs curl', async () => {
+    const deps = testDeps({
+      catalog: fakes,
+      detectPlatform: () => testPlatforms.linuxNoPm,
+    });
     expect(
       await runInstall(parseRunConfig(['alpha'], { yes: true }, fakes), deps),
     ).toBe(0);
     expect(deps.err.text).toContain(
-      'apt not found: components that need it will fail',
+      'no apt, dnf or pacman found: components that need one will fail',
     );
     expect(deps.runner.calls.map((c) => c.label)).toEqual(['alpha step']);
 
     const noCurl = testDeps({
       catalog: fakes,
-      hasApt: () => false,
+      detectPlatform: () => testPlatforms.linuxNoPm,
       hasCurl: () => false,
     });
     expect(
@@ -311,11 +316,68 @@ describe('runInstall: execution', () => {
     expect(noCurl.err.text).toContain('curl is required');
   });
 
-  it('refuses non-Linux platforms', async () => {
-    const deps = testDeps({ detectPlatform: () => testPlatforms.macos });
-    expect(await runInstall(config(['go']), deps)).toBe(1);
-    expect(deps.err.text).toContain('only runs on Linux');
-    expect(deps.runner.calls).toEqual([]);
+  describe('on Windows', () => {
+    const win = (isRoot: boolean, extra: Partial<ProgramDeps> = {}) =>
+      testDeps({
+        detectPlatform: () => testPlatforms.windows,
+        resolveContext: () => ({
+          isRoot,
+          user: 'alice',
+          home: 'C:\\Users\\alice',
+        }),
+        ...extra,
+      });
+    const winConfig = (ids: string[], flags: InstallFlags = {}) =>
+      parseRunConfig(
+        ids,
+        { yes: true, defaults: true, ...flags },
+        catalog,
+        'windows',
+      );
+
+    it('rejects toolchains this platform does not offer', () => {
+      expect(() => winConfig(['jenv'])).toThrow(
+        'not available on windows: jenv',
+      );
+      expect(() => winConfig(['go'], { opt: ['jenv.global=21'] })).toThrow(
+        'not available on windows: jenv',
+      );
+      expect(() =>
+        winConfig(['docker'], { opt: ['docker.group=true'] }),
+      ).toThrow('unknown option for docker: group');
+      expect(winConfig([], { all: true }).ids).not.toContain('jenv');
+    });
+
+    it('refuses admin toolchains outside an elevated terminal, before any step', async () => {
+      const deps = win(false);
+      expect(await runInstall(winConfig(['go', 'cpp']), deps)).toBe(2);
+      expect(deps.err.text).toContain(
+        'cpp needs an elevated terminal: rerun from a terminal opened with "Run as administrator"',
+      );
+      expect(deps.runner.calls).toEqual([]);
+    });
+
+    it('only warns about elevation in a dry run', async () => {
+      const deps = win(false);
+      expect(await runInstall(winConfig(['cpp'], { dryRun: true }), deps)).toBe(
+        0,
+      );
+      expect(deps.err.text).toContain('dry run: printing the scripts anyway');
+    });
+
+    it('checks winget and installs git per user, then runs admin steps when elevated', async () => {
+      const deps = win(true);
+      expect(await runInstall(winConfig(['cpp']), deps)).toBe(0);
+      expect(deps.runner.calls.map((c) => `${c.as} ${c.label}`)).toEqual([
+        'user check winget',
+        'user install base packages',
+        'root cpp: packages',
+        'root cpp: cppcheck',
+      ]);
+      expect(deps.out.text).toContain(
+        'Open a new terminal so PATH and environment changes take effect.',
+      );
+    });
   });
 
   it('reports context errors such as --user without root as usage errors', async () => {

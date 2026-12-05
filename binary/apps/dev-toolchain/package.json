@@ -2,7 +2,7 @@
   "name": "dev-toolchain",
   "version": "0.1.1",
   "private": true,
-  "description": "Interactive installer for common developer toolchains on Debian/Ubuntu Linux.",
+  "description": "Interactive installer for developer toolchains on Linux (apt, dnf, pacman), macOS (Homebrew) and Windows (winget).",
   "type": "module",
   "bin": {
     "dev-toolchain": "main.js"
@@ -15,9 +15,6 @@
   "engines": {
     "node": ">=22.13"
   },
-  "os": [
-    "linux"
-  ],
   "homepage": "https://linux-toolkits-docs.pages.dev",
   "repository": {
     "type": "git",

@@ -9,7 +9,8 @@ import type { ToolchainSpec } from '../types';
 export const docker: ToolchainSpec = {
   id: 'docker',
   label: 'Docker Engine',
-  description: "docker-ce, buildx, compose from Docker's official apt repo",
+  description:
+    'Docker Engine with buildx and compose (Linux), Docker Desktop (macOS, Windows)',
   options: [
     {
       key: 'group',

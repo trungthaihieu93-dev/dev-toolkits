@@ -10,3 +10,10 @@ export * from './github-release';
 export * from './install-context';
 export { testPlatforms } from './testing/platforms';
 export { LICENSE_ERROR } from './installers/linux/android';
+export {
+  BASE_PACKAGES,
+  prepareLinux,
+  type LinuxPackageManager,
+  type PrepareStep,
+} from './installers/linux/packages';
+export { prepareWindows } from './installers/windows/system';

@@ -158,9 +158,9 @@ describe('run', () => {
       const runners: boolean[] = [];
       const deps = testDeps({ catalog: spy, tty: true });
       const base = deps.createRunner;
-      deps.createRunner = (ctx, dryRun) => {
+      deps.createRunner = (ctx, dryRun, platform) => {
         runners.push(dryRun);
-        return base(ctx, dryRun);
+        return base(ctx, dryRun, platform);
       };
       deps.resolveContext = (user) => {
         users.push(user);

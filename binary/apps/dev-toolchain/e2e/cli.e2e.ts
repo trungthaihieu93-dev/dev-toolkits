@@ -44,31 +44,57 @@ describe('dev-toolchain bundle', () => {
     expect(stdout).not.toContain('failed:');
   });
 
-  it('honours flags after the `install` subcommand', () => {
-    // Fail-safe: `--user` makes a real (non-dry) run exit 2 straight away
-    // ("--user needs root") when this suite runs as a non-root user, as it
-    // does in CI, so a regression that drops --dry-run cannot install anything.
-    // The suite must run as a non-root user (as root it exits 2 before any step).
-    const { status, stdout, stderr } = cli(
-      'install',
-      '--user',
-      userInfo().username,
-      '--dry-run',
-      '--only',
-      'go',
-      '--defaults',
-      '-y',
-    );
-    expect(status, stderr).toBe(0);
-    expect(stdout).toMatch(/^\[root\] /m);
-    expect(stdout).toContain('Dry run: printing the scripts');
-  });
+  // --user exists on Linux and macOS only; Windows always installs for the current account.
+  it.skipIf(process.platform === 'win32')(
+    'honours flags after the `install` subcommand',
+    () => {
+      // Fail-safe: `--user` makes a real (non-dry) run exit 2 straight away
+      // ("--user needs root") when this suite runs as a non-root user, as it
+      // does in CI, so a regression that drops --dry-run cannot install anything.
+      // The suite must run as a non-root user (as root it exits 2 before any step).
+      const { status, stdout, stderr } = cli(
+        'install',
+        '--user',
+        userInfo().username,
+        '--dry-run',
+        '--only',
+        'go',
+        '--defaults',
+        '-y',
+      );
+      expect(status, stderr).toBe(0);
+      expect(stdout).toMatch(/^\[root\] /m);
+      expect(stdout).toContain('Dry run: printing the scripts');
+    },
+  );
 
-  it('lists 13 toolchains as JSON', () => {
+  it.runIf(process.platform === 'win32')(
+    'prints PowerShell steps on Windows',
+    () => {
+      const { status, stdout, stderr } = cli(
+        'install',
+        '--dry-run',
+        '--only',
+        'go',
+        '--defaults',
+        '-y',
+      );
+      expect(status, stderr).toBe(0);
+      expect(stdout).toContain('# shell: powershell');
+      expect(stdout).toContain('[user] go: download + install');
+      expect(stdout).toContain('Invoke-Native go version');
+    },
+  );
+
+  it('lists 13 toolchains as JSON, with their platforms', () => {
     const { status, stdout } = cli('list', '--json');
     expect(status).toBe(0);
-    const entries = JSON.parse(stdout) as { id: string }[];
+    const entries = JSON.parse(stdout) as { id: string; platforms: string[] }[];
     expect(entries).toHaveLength(13);
+    expect(entries.find((e) => e.id === 'go')?.platforms).toContain('windows');
+    expect(entries.find((e) => e.id === 'jenv')?.platforms).not.toContain(
+      'windows',
+    );
   });
 
   it('documents every flag in --help', () => {

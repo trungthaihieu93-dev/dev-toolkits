@@ -137,7 +137,6 @@ export function testDeps(overrides: Partial<ProgramDeps> = {}): ProgramDeps & {
     err,
     logger: createLogger(out, err),
     resolveContext: () => testCtx,
-    hasApt: () => true,
     hasCurl: () => true,
     createRunner: () => runner,
     fetch: async () => {

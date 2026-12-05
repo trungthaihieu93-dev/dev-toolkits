@@ -1,14 +1,18 @@
 import chalk from 'chalk';
 import {
-  aptInstall,
   type Context,
   type Logger,
+  type Os,
   type Platform,
   type Runner,
   type TextSink,
 } from '@dev-toolchain/core';
 import {
+  BASE_PACKAGES as LINUX_BASE_PACKAGES,
   createInstallContext,
+  prepareLinux,
+  prepareWindows,
+  type LinuxPackageManager,
   type ChoiceValue,
   type Choices,
   type InstallContextInit,
@@ -46,15 +50,8 @@ export interface ExecuteDeps {
   listDir?: InstallContextInit['listDir'];
 }
 
-/** Packages every toolchain may rely on; same list as install-toolchains.sh. */
-export const BASE_PACKAGES = [
-  'curl',
-  'ca-certificates',
-  'git',
-  'unzip',
-  'xz-utils',
-  'zip',
-] as const;
+/** Packages every toolchain may rely on on Debian/Ubuntu; same list as install-toolchains.sh. */
+export const BASE_PACKAGES = LINUX_BASE_PACKAGES.apt;
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -88,27 +85,39 @@ export function renderReview(plan: readonly PlannedToolchain[]): string {
 }
 
 /**
- * Refresh apt and install the base packages, as install-toolchains.sh did
- * before any component. Without apt only curl is required (the caller already
- * warned). Throws when `apt-get update` fails.
+ * Prepare the machine before any toolchain. Linux: refresh the package index
+ * and install the base packages (apt as install-toolchains.sh did; without a
+ * known package manager only curl is required, and the caller already
+ * warned). Windows: check winget and install git per user. Throws when a
+ * step fails; a failing first step of several says which one.
  */
 export async function prepareSystem(
   runner: Runner,
-  apt: boolean,
+  platform: Platform,
   curl: boolean,
 ): Promise<void> {
-  if (!apt) {
+  if (platform.os === 'windows') {
+    for (const step of prepareWindows())
+      await runner.asUser(step.script, step.label);
+    return;
+  }
+  if (platform.os === 'macos') return;
+  const pm = platform.pm;
+  if (pm !== 'apt' && pm !== 'dnf' && pm !== 'pacman') {
     if (!curl) throw new Error('curl is required');
     return;
   }
-  try {
-    await runner.asRoot('apt-get update -y', 'apt-get update');
-  } catch (error) {
-    throw new Error(`apt-get update failed (${errorMessage(error)})`, {
-      cause: error,
-    });
+  const steps = prepareLinux(pm as LinuxPackageManager);
+  for (const [i, step] of steps.entries()) {
+    try {
+      await runner.asRoot(step.script, step.label);
+    } catch (error) {
+      if (i > 0 || steps.length === 1) throw error;
+      throw new Error(`${step.label} failed (${errorMessage(error)})`, {
+        cause: error,
+      });
+    }
   }
-  await runner.asRoot(aptInstall(BASE_PACKAGES), 'install base packages');
 }
 
 /**
@@ -153,11 +162,24 @@ export async function executePlan(
 export const RELOGIN_NOTE =
   'Log out and back in (or open a new shell) so PATH and the docker group take effect.';
 
+/** What to do after the run for PATH and environment changes to apply. */
+export function reloginNote(os: Os): string {
+  switch (os) {
+    case 'linux':
+      return RELOGIN_NOTE;
+    case 'macos':
+      return 'Open a new terminal so PATH changes take effect.';
+    case 'windows':
+      return 'Open a new terminal so PATH and environment changes take effect.';
+  }
+}
+
 /** Same layout as the bash script's summary, plus collected add-on warnings. */
 export function printSummary(
   result: ExecutionResult,
   logger: Logger,
   out: TextSink,
+  os: Os = 'linux',
 ): void {
   out.write('\n');
   logger.log('Summary');
@@ -169,5 +191,5 @@ export function printSummary(
     for (const w of result.warnings)
       out.write(`    ${chalk.yellow('-')} ${w.id}: ${w.message}\n`);
   }
-  out.write(`\n${RELOGIN_NOTE}\n`);
+  out.write(`\n${reloginNote(os)}\n`);
 }

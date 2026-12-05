@@ -9,7 +9,7 @@ import type { ToolchainSpec } from '../types';
 export const go: ToolchainSpec = {
   id: 'go',
   label: 'Go',
-  description: 'latest Go tarball -> /usr/local/go',
+  description: 'latest Go release from go.dev',
   options: [
     {
       key: 'version',

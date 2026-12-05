@@ -6,6 +6,8 @@ export interface ToolchainListing {
   id: string;
   label: string;
   description: string;
+  /** OSes with an installer: linux, macos, windows. Options and choices may narrow it (their own `platforms`). */
+  platforms: string[];
   requires: string[];
   addonImplies: Record<string, string>;
   options: Option[];
@@ -16,6 +18,7 @@ export function listJson(catalog: readonly Toolchain[]): string {
     id: t.id,
     label: t.label,
     description: t.description,
+    platforms: [...t.platforms],
     requires: t.requires ?? [],
     addonImplies: t.addonImplies ?? {},
     options: t.options,

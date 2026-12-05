@@ -1,5 +1,6 @@
 import type { Os } from '@dev-toolchain/core';
 import { defineToolchain } from './define-toolchain';
+import { optionsFor } from './options';
 import { linuxInstallers } from './installers/linux';
 import { macosInstallers } from './installers/macos';
 import { windowsInstallers } from './installers/windows';
@@ -67,4 +68,19 @@ export function catalogFor(
   toolchains: readonly Toolchain[] = catalog,
 ): Toolchain[] {
   return toolchains.filter((t) => t.platforms.includes(os));
+}
+
+/**
+ * The catalog as `os` offers it: only toolchains with an installer for
+ * `os`, each with its options filtered for `os` (optionsFor). Menus, `--opt`
+ * validation, selection and the review all work on this view.
+ */
+export function platformCatalog(
+  os: Os,
+  toolchains: readonly Toolchain[] = catalog,
+): Toolchain[] {
+  return catalogFor(os, toolchains).map((t) => ({
+    ...t,
+    options: optionsFor(t, os),
+  }));
 }

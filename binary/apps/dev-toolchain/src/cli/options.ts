@@ -1,6 +1,8 @@
+import type { Os } from '@dev-toolchain/core';
 import {
   catalog as defaultCatalog,
   parseOpts,
+  platformCatalog,
   type Choices,
   type Toolchain,
 } from '@dev-toolchain/toolchains';
@@ -49,13 +51,17 @@ function splitIds(values: readonly string[]): string[] {
 /**
  * Turn positional ids and flags into a RunConfig. Positional ids and `--only`
  * are equivalent (both accept comma lists) and may be combined; `--all`
- * excludes both. Throws UsageError on any invalid input.
+ * excludes both. With `os`, ids, `--opt` keys and values are checked
+ * against what that platform offers and `--all` selects only those
+ * toolchains. Throws UsageError on any invalid input.
  */
 export function parseRunConfig(
   positional: readonly string[],
   flags: InstallFlags,
-  catalog: readonly Toolchain[] = defaultCatalog,
+  fullCatalog: readonly Toolchain[] = defaultCatalog,
+  os?: Os,
 ): RunConfig {
+  const catalog = os ? platformCatalog(os, fullCatalog) : fullCatalog;
   if (flags.only !== undefined && splitIds([flags.only]).length === 0) {
     throw new UsageError('--only needs a comma-separated list (see `list`)');
   }
@@ -69,11 +75,21 @@ export function parseRunConfig(
     );
   }
 
-  const valid = catalog.map((t) => t.id);
-  const unknown = picked.filter((id) => !valid.includes(id));
+  const known = fullCatalog.map((t) => t.id);
+  const unknown = picked.filter((id) => !known.includes(id));
   if (unknown.length > 0) {
     throw new UsageError(
-      `unknown toolchain: ${unknown.join(', ')} (valid: ${valid.join(', ')})`,
+      `unknown toolchain: ${unknown.join(', ')} (valid: ${known.join(', ')})`,
+    );
+  }
+  const valid = catalog.map((t) => t.id);
+  const elsewhere = [
+    ...picked,
+    ...(flags.opt ?? []).map((o) => o.slice(0, o.indexOf('.')).trim()),
+  ].filter((id) => known.includes(id) && !valid.includes(id));
+  if (elsewhere.length > 0) {
+    throw new UsageError(
+      `not available on ${os}: ${[...new Set(elsewhere)].join(', ')} (available: ${valid.join(', ')})`,
     );
   }
 

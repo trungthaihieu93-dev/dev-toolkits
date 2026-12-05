@@ -1,5 +1,6 @@
 import { Command, CommanderError } from 'commander';
-import type { TextSink } from '@dev-toolchain/core';
+import type { Platform, TextSink } from '@dev-toolchain/core';
+import { platformCatalog } from '@dev-toolchain/toolchains';
 import pkg from '../../package.json' with { type: 'json' };
 import { EXIT, runInstall, type InstallDeps } from './install';
 import { listJson, listText } from './list';
@@ -48,7 +49,10 @@ function withInstallOptions(cmd: Command): Command {
       '--defaults',
       'accept defaults for every sub-option (no option prompts)',
     )
-    .option('--user <name>', 'target user (only when running as root)')
+    .option(
+      '--user <name>',
+      'target user (Linux and macOS, only when running as root)',
+    )
     .option('-y, --yes', 'skip confirmations, incl. the Android SDK licenses')
     .option(
       '--dry-run',
@@ -66,7 +70,18 @@ export async function run(
 ): Promise<number> {
   let code: number = EXIT.ok;
   const install = async (ids: string[], flags: InstallFlags) => {
-    code = await runInstall(parseRunConfig(ids, flags, deps.catalog), deps);
+    let platform: Platform;
+    try {
+      platform = deps.detectPlatform();
+    } catch (error) {
+      deps.logger.error(error instanceof Error ? error.message : String(error));
+      code = EXIT.failed;
+      return;
+    }
+    code = await runInstall(
+      parseRunConfig(ids, flags, deps.catalog, platform.os),
+      { ...deps, detectPlatform: () => platform },
+    );
   };
 
   const program = new Command()
@@ -89,6 +104,9 @@ export async function run(
         '  dev-toolchain --all --defaults --dry-run',
         '  dev-toolchain list --json',
         '',
+        'Runs on Linux (apt, dnf, pacman), macOS (Homebrew) and Windows (winget, PowerShell).',
+        'On Windows, cpp, docker and nvm-bun need a terminal opened with "Run as administrator".',
+        '',
         'Exit codes: 0 success, 1 a toolchain failed, 2 usage error, 130 cancelled.',
       ].join('\n'),
     );
@@ -104,11 +122,23 @@ export async function run(
 
   program
     .command('list')
-    .description('list toolchain ids, options and add-ons')
-    .option('--json', 'print JSON')
+    .description(
+      'list the toolchains, options and add-ons of this platform (--json: every platform)',
+    )
+    .option('--json', 'print JSON for every platform, with their platforms')
     .action((flags: { json?: boolean }) => {
+      if (flags.json) {
+        deps.out.write(listJson(deps.catalog));
+        return;
+      }
+      let os: Platform['os'] | undefined;
+      try {
+        os = deps.detectPlatform().os;
+      } catch {
+        os = undefined;
+      }
       deps.out.write(
-        flags.json ? listJson(deps.catalog) : listText(deps.catalog),
+        listText(os ? platformCatalog(os, deps.catalog) : deps.catalog),
       );
     });
 

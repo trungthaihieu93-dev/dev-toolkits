@@ -9,6 +9,7 @@ import {
 } from '@dev-toolchain/core';
 import {
   createInstallContext,
+  platformCatalog,
   resolveSelection,
   type Choices,
   type InstallContextInit,
@@ -46,9 +47,12 @@ export interface InstallDeps {
   logger: Logger;
   /** Throws on an invalid target (e.g. --user without root); `dryRun` lets a non-root caller preview --user. */
   resolveContext(user: string | undefined, dryRun: boolean): Context;
-  hasApt(): boolean;
   hasCurl(): boolean;
-  createRunner(ctx: Context, dryRun: boolean): ClosableRunner;
+  createRunner(
+    ctx: Context,
+    dryRun: boolean,
+    platform: Platform,
+  ): ClosableRunner;
   fetch?: InstallContextInit['fetch'];
   exists?: InstallContextInit['exists'];
   listDir?: InstallContextInit['listDir'];
@@ -222,6 +226,14 @@ async function runSelected(
   deps.out.write('\n');
   logger.log(`Review (user: ${ctx.user}${config.dryRun ? ', dry run' : ''})`);
   deps.out.write(renderReview(plan));
+  const elevation = elevationError(plan, platform, ctx);
+  if (elevation) {
+    if (!config.dryRun) {
+      logger.error(elevation);
+      return EXIT.usage;
+    }
+    logger.warn(`${elevation} (dry run: printing the scripts anyway)`);
+  }
   if (
     canConfirm &&
     !(await deps.prompts.confirm({ message: 'Proceed?', default: true }))
@@ -234,7 +246,7 @@ async function runSelected(
     logger.log('Dry run: printing the scripts, nothing is executed');
   logger.log(`Installing for user: ${ctx.user}`);
   try {
-    await prepareSystem(runner, deps.hasApt(), deps.hasCurl());
+    await prepareSystem(runner, platform, deps.hasCurl());
   } catch (error) {
     logger.error(errorMessage(error));
     return EXIT.failed;
@@ -249,8 +261,27 @@ async function runSelected(
     exists: deps.exists,
     listDir: deps.listDir,
   });
-  printSummary(result, logger, deps.out);
+  printSummary(result, logger, deps.out, platform.os);
   return result.failed.length > 0 ? EXIT.failed : EXIT.ok;
+}
+
+/**
+ * On Windows there is no sudo: toolchains with machine-wide installs need the
+ * whole run in an elevated terminal. Returns the refusal, or undefined.
+ */
+function elevationError(
+  plan: readonly PlannedToolchain[],
+  platform: Platform,
+  ctx: Context,
+): string | undefined {
+  if (platform.os !== 'windows' || ctx.isRoot) return undefined;
+  const ids = plan
+    .filter(
+      (p) => !p.skipReason && p.toolchain.needsAdmin('windows', p.choices),
+    )
+    .map((p) => p.toolchain.id);
+  if (ids.length === 0) return undefined;
+  return `${ids.join(', ')} ${ids.length === 1 ? 'needs' : 'need'} an elevated terminal: rerun from a terminal opened with "Run as administrator", or deselect ${ids.length === 1 ? 'it' : 'them'}`;
 }
 
 /** The install command: preflight, selection, options, review, execution, summary. Returns the exit code. */
@@ -266,12 +297,6 @@ export async function runInstall(
     logger.error(errorMessage(error));
     return EXIT.failed;
   }
-  if (platform.os !== 'linux') {
-    logger.error(
-      `dev-toolchain only runs on Linux (Debian/Ubuntu); this is ${platform.os}`,
-    );
-    return EXIT.failed;
-  }
 
   let ctx: Context;
   try {
@@ -282,13 +307,17 @@ export async function runInstall(
     logger.error(errorMessage(error));
     return error instanceof ContextUsageError ? EXIT.usage : EXIT.failed;
   }
-  if (!deps.hasApt()) {
-    logger.warn('apt not found: components that need it will fail');
+  if (platform.os === 'linux' && !platform.pm) {
+    logger.warn(
+      'no apt, dnf or pacman found: components that need one will fail',
+    );
   }
 
-  const runner = deps.createRunner(ctx, config.dryRun);
+  const runner = deps.createRunner(ctx, config.dryRun, platform);
+  // Menus, selection and the review only see what this platform offers.
+  const view = { ...deps, catalog: platformCatalog(platform.os, deps.catalog) };
   try {
-    return await runSelected(config, deps, platform, ctx, runner);
+    return await runSelected(config, view, platform, ctx, runner);
   } finally {
     runner.close?.();
   }

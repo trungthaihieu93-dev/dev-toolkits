@@ -11,7 +11,7 @@ import type { ToolchainSpec } from '../types';
 export const java: ToolchainSpec = {
   id: 'java',
   label: 'JDK (OpenJDK)',
-  description: 'OpenJDK 17/21/25 (apt) -> /usr/lib/jvm, Maven, Gradle',
+  description: 'OpenJDK 17/21/25, Maven, Gradle',
   addonImplies: { jenv: 'jenv' },
   options: [
     {
@@ -42,8 +42,8 @@ export const java: ToolchainSpec = {
       kind: 'multi',
       label: 'Add-ons',
       choices: [
-        { value: 'maven', label: 'Maven', hint: 'apt' },
-        { value: 'gradle', label: 'Gradle', hint: 'latest zip -> /opt/gradle' },
+        { value: 'maven', label: 'Maven', hint: 'build tool' },
+        { value: 'gradle', label: 'Gradle', hint: 'latest release' },
         {
           value: 'jenv',
           label: 'jenv',

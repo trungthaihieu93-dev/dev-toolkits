@@ -10,7 +10,7 @@ import type { ToolchainSpec } from '../types';
 export const pyenv: ToolchainSpec = {
   id: 'pyenv',
   label: 'pyenv',
-  description: 'pyenv + build deps, shell init in ~/.bashrc and ~/.zshrc',
+  description: 'pyenv (pyenv-win on Windows) and a Python built with it',
   options: [
     {
       key: 'python',
