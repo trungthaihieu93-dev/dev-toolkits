@@ -1,6 +1,8 @@
 import {
   entries,
+  FILE_LABELS,
   findConflicts,
+  GHOSTTY_FILE_IDS,
   GHOSTTY_KEY_RE,
   GhosttyConfigError,
   includes,
@@ -23,6 +25,7 @@ import {
   type GhosttySaveResult,
   type GhosttySchema,
   type NameList,
+  type TdPlatform,
 } from '@dev-toolchain/term-config';
 import { badRequest, unavailable } from '../errors';
 import {
@@ -33,15 +36,30 @@ import {
 import type { FileSnapshot, FileStore } from '../files/file-store';
 import { previewWrite } from '../files/preview';
 
-/** Ghostty's load order: `config.ghostty`, then `config` (later wins). */
+/**
+ * Ghostty's load order on Linux: `config.ghostty`, then `config` (later
+ * wins). macOS then loads the same two names from
+ * `~/Library/Application Support/com.mitchellh.ghostty`. Ghostty has no
+ * Windows build.
+ */
 export const GHOSTTY_FILES: readonly GhosttyFileId[] = [
   'ghostty',
   'ghostty-legacy',
 ];
 
-const FILE_NAMES: Record<GhosttyFileId, string> = {
-  ghostty: 'config.ghostty',
-  'ghostty-legacy': 'config',
+export function ghosttyFiles(platform: TdPlatform): readonly GhosttyFileId[] {
+  if (platform === 'macos') return GHOSTTY_FILE_IDS;
+  return platform === 'linux' ? GHOSTTY_FILES : [];
+}
+
+const FILE_NAMES: Readonly<Record<GhosttyFileId, string>> = FILE_LABELS;
+
+/** `A and B`, `A, B and C`. */
+const nameList = (ids: readonly GhosttyFileId[]) => {
+  const names = ids.map((id) => FILE_NAMES[id]);
+  return names.length === 2
+    ? `both ${names[0]} and ${names[1]}`
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 };
 
 const MAX_EDITS = 2000;
@@ -95,7 +113,7 @@ export function parseGhosttySaveRequest(body: unknown): GhosttySaveRequest {
   if (!isRecord(rawMtimes)) throw badRequest('baseMtimes must be an object');
   const baseMtimes: GhosttySaveRequest['baseMtimes'] = {};
   for (const [id, value] of Object.entries(rawMtimes)) {
-    if (!GHOSTTY_FILES.includes(id as GhosttyFileId)) {
+    if (!GHOSTTY_FILE_IDS.includes(id as GhosttyFileId)) {
       throw badRequest(`unknown Ghostty file ${JSON.stringify(id)}`);
     }
     if (
@@ -130,33 +148,55 @@ export function parseFontList(text: string): string[] {
 const normalize = (v: string) => unquote(v.trim()).trim().toLowerCase();
 
 /**
- * The ids td reads and edits. When both paths resolve to one real file (one
- * is a symlink to the other) it is a single document: only `config`, which
- * Ghostty loads last, is planned and written, so one save writes it once.
+ * The ids td reads and edits, in load order, and for each id that is a
+ * second path to an already listed real file (a symlink), the id td edits
+ * it through. Such a file is one document: only the id Ghostty loads last
+ * is planned and written, so one save writes it once.
  */
-function editable(files: Map<GhosttyFileId, LoadedFile>): GhosttyFileId[] {
-  const a = (files.get('ghostty') as LoadedFile).snap;
-  const b = (files.get('ghostty-legacy') as LoadedFile).snap;
-  return a.exists && b.exists && a.realPath === b.realPath
-    ? ['ghostty-legacy']
-    : [...GHOSTTY_FILES];
+function editable(
+  ids: readonly GhosttyFileId[],
+  files: Map<GhosttyFileId, LoadedFile>,
+): { ids: GhosttyFileId[]; alias: Map<GhosttyFileId, GhosttyFileId> } {
+  const snap = (id: GhosttyFileId) => (files.get(id) as LoadedFile).snap;
+  const alias = new Map<GhosttyFileId, GhosttyFileId>();
+  const out: GhosttyFileId[] = [];
+  ids.forEach((id, i) => {
+    const a = snap(id);
+    const later = a.exists
+      ? ids
+          .slice(i + 1)
+          .filter((other) => {
+            const b = snap(other);
+            return b.exists && b.realPath === a.realPath;
+          })
+          .pop()
+      : undefined;
+    if (later) alias.set(id, later);
+    else out.push(id);
+  });
+  return { ids: out, alias };
 }
 
 /**
  * Ghostty config files and the `ghostty` CLI. Edit rule: a key is edited in
- * the file that already sets it; when both files set it, in the file that
- * wins (`config`, loaded last) with a notice; new keys go to `config` when it
- * exists, else `config.ghostty`. Writes go through FileStore, which runs
- * `ghostty +validate-config` on the candidate.
+ * the file that already sets it; when several files set it, in the one that
+ * wins (loaded last) with a notice; new keys go to the last file Ghostty
+ * loads that exists, else `config.ghostty`. Writes go through FileStore,
+ * which runs `ghostty +validate-config` on the candidate.
  */
 export class GhosttyService {
   private versionPromise: Promise<string | null> | null = null;
   private readonly schemaCache = new Map<string, Promise<GhosttySchema>>();
+  /** The config files of this platform, in load order. */
+  readonly fileIds: readonly GhosttyFileId[];
 
   constructor(
     private readonly runner: CommandRunner,
     private readonly files: FileStore,
-  ) {}
+    platform: TdPlatform = 'linux',
+  ) {
+    this.fileIds = ghosttyFiles(platform);
+  }
 
   /** Ghostty version, or null when `ghostty` is not installed. */
   version(): Promise<string | null> {
@@ -220,8 +260,11 @@ export class GhosttyService {
   }
 
   private async load(): Promise<Map<GhosttyFileId, LoadedFile>> {
+    if (this.fileIds.length === 0) {
+      throw unavailable('Ghostty is not available on this platform');
+    }
     const out = new Map<GhosttyFileId, LoadedFile>();
-    for (const id of GHOSTTY_FILES) {
+    for (const id of this.fileIds) {
       const snap = await this.files.read(id);
       out.set(id, { snap, doc: parseGhostty(snap.content) });
     }
@@ -268,14 +311,10 @@ export class GhosttyService {
     const installed = (await this.version()) !== null;
     const effective = installed ? await this.effective() : {};
     const files = await this.load();
-    const ids = editable(files);
+    const { ids, alias } = editable(this.fileIds, files);
     return {
-      files: GHOSTTY_FILES.map((id) =>
-        this.view(
-          id,
-          files.get(id) as LoadedFile,
-          ids.includes(id) ? undefined : ids[0],
-        ),
+      files: this.fileIds.map((id) =>
+        this.view(id, files.get(id) as LoadedFile, alias.get(id)),
       ),
       effective,
       conflicts: findConflicts(
@@ -301,14 +340,13 @@ export class GhosttyService {
       }
     }
     const files = await this.load();
-    const ids = editable(files);
+    const { ids } = editable(this.fileIds, files);
     const doc = (id: GhosttyFileId) => (files.get(id) as LoadedFile).doc;
     const setters = (key: string) =>
       ids.filter((id) => entries(doc(id)).some((e) => e.key === key));
-    const fallback: GhosttyFileId = (files.get('ghostty-legacy') as LoadedFile)
-      .snap.exists
-      ? 'ghostty-legacy'
-      : 'ghostty';
+    const fallback: GhosttyFileId =
+      ids.filter((id) => (files.get(id) as LoadedFile).snap.exists).pop() ??
+      ids[0];
     const warnings: string[] = [];
     try {
       for (const edit of req.edits) {
@@ -321,7 +359,7 @@ export class GhosttyService {
         if (edit.op === 'set') {
           if (setBy.length > 1) {
             warnings.push(
-              `${edit.key} is set in both ${FILE_NAMES.ghostty} and ${FILE_NAMES['ghostty-legacy']}; editing ${FILE_NAMES[target]}, which Ghostty loads last`,
+              `${edit.key} is set in ${nameList(setBy)}; editing ${FILE_NAMES[target]}, which Ghostty loads last`,
             );
           }
           setValue(doc(target), edit.key, edit.value);

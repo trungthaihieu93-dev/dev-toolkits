@@ -3,10 +3,17 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCleanupRegistry, type ShutdownSignal } from '../server/cleanup';
-import { isProcessAlive, readInstanceFile } from '../server/instance';
+import {
+  isProcessAlive,
+  readInstanceFile,
+  writeInstanceFile,
+} from '../server/instance';
 import { startServer, type StartDeps, type StartOptions } from './start';
 
-const uid = process.getuid?.() ?? 0;
+const windows = process.platform === 'win32';
+/** POSIX uid (never root, which td refuses); null on Windows, as in main.ts. */
+const uid = windows ? null : process.getuid?.() || 1000;
+const owner = String(uid ?? 'S-1-5-21-1-2-3-1000');
 
 function harness(dir: string, overrides: Partial<StartDeps> = {}) {
   const out: string[] = [];
@@ -17,7 +24,10 @@ function harness(dir: string, overrides: Partial<StartDeps> = {}) {
   const deps: StartDeps = {
     out: { write: (s) => out.push(s) },
     err: { write: (s) => err.push(s) },
-    uid: uid === 0 ? 1000 : uid,
+    uid,
+    owner,
+    // The peer check itself is covered by listen.spec and peer-owner specs.
+    peerOwner: async () => owner,
     pid: process.pid,
     version: '1.2.3',
     instanceFile: join(dir, 'term-dashboard', 'instance.json'),
@@ -79,6 +89,58 @@ describe('startServer', () => {
     expect(h.err.join('')).toContain('refusing to start the server as root');
   });
 
+  it('refuses to start with an elevated Windows token', async () => {
+    const h = harness(dir, { uid: null, elevated: true });
+    expect(await startServer(opts, h.deps)).toBe(1);
+    expect(h.err.join('')).toContain('as Administrator (elevated)');
+  });
+
+  it("sweeps a dead td's terminals, then records its own", async () => {
+    const file = join(dir, 'term-dashboard', 'instance.json');
+    await writeInstanceFile(file, {
+      port: 1,
+      pid: 999_999_999,
+      instanceSecret: 'x'.repeat(32),
+      ptys: [4242, 4343],
+    });
+    const sweep = vi.fn(async () => [4242]);
+    const h = harness(dir, {
+      sweepOrphans: sweep,
+      isAlive: (pid) => pid === process.pid,
+    });
+    const exit = startServer({ port: 0, open: false }, h.deps);
+    await until(() => h.out.join('').includes('#c='));
+    expect(sweep).toHaveBeenCalledWith({
+      tdPid: 999_999_999,
+      ptys: [4242, 4343],
+    });
+    expect(h.err.join('')).toContain('ended 1 terminal process(es)');
+    h.signal('SIGINT');
+    await exit;
+    expect(await readInstanceFile(file, uid)).toBeNull();
+  });
+
+  it('does not sweep while the recorded td is still alive', async () => {
+    const file = join(dir, 'term-dashboard', 'instance.json');
+    await writeInstanceFile(file, {
+      port: 1,
+      pid: process.pid,
+      instanceSecret: 'x'.repeat(32),
+      ptys: [4242],
+    });
+    const sweep = vi.fn(async () => []);
+    // The recorded td is "alive" but does not answer: not ours to clean up.
+    const h = harness(dir, {
+      sweepOrphans: sweep,
+      fetch: async () => new Response('', { status: 500 }),
+    });
+    const exit = startServer({ port: 0, open: false }, h.deps);
+    await until(() => h.out.join('').includes('#c='));
+    expect(sweep).not.toHaveBeenCalled();
+    h.signal('SIGINT');
+    await exit;
+  });
+
   it('serves, writes the instance file, is reused, and cleans up on a signal', async () => {
     const first = harness(dir);
     const exit = startServer(opts, first.deps);
@@ -91,7 +153,9 @@ describe('startServer', () => {
       first.deps.uid,
     );
     expect(instance).toMatchObject({ port, pid: process.pid });
-    expect((await stat(first.deps.instanceFile)).mode & 0o777).toBe(0o600);
+    if (!windows) {
+      expect((await stat(first.deps.instanceFile)).mode & 0o777).toBe(0o600);
+    }
 
     const health = await fetch(`${origin}/api/health`);
     expect(await health.json()).toEqual({

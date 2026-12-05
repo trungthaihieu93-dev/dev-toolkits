@@ -10,7 +10,8 @@ import {
 } from '@hono/node-server';
 import { WebSocketServer } from 'ws';
 import { PTY_LIMITS, PTY_SUBPROTOCOL } from '@dev-toolchain/term-config';
-import { isPeerAllowed, readPeerUid, type Endpoint } from './peer-uid';
+import { isPeerAllowed, type PeerOwnerProbe } from './peer-owner';
+import { linuxPeerOwner } from './peer-owner/linux';
 
 /** The only interface td ever binds. */
 export const LOOPBACK = '127.0.0.1';
@@ -46,13 +47,17 @@ export function createWebSocketServer(): WebSocketServer {
   });
 }
 
-/** Who may connect: only sockets owned by `uid` on the client side. */
+/** Who may connect: only sockets owned by `owner` on the client side. */
 export interface PeerPolicy {
-  uid: number;
-  /** Owner uid of the client end; defaults to `/proc/net/tcp{,6}`. */
-  peerUid?: (client: Endpoint, server: Endpoint) => Promise<number | null>;
-  /** Called for each refused connection with the uid found (null: none). */
-  onRefused?: (uid: number | null) => void;
+  /** td's own owner id: the uid as text on POSIX, the user SID on Windows. */
+  owner: string;
+  /**
+   * Owner of the client end of a connection (see `peerOwnerProbe`);
+   * defaults to the Linux `/proc/net/tcp{,6}` lookup.
+   */
+  peerOwner?: PeerOwnerProbe;
+  /** Called for each refused connection with the owner found (null: none). */
+  onRefused?: (owner: string | null) => void;
 }
 
 /** HTTP timeouts; Node's defaults apply to anything left out. */
@@ -71,8 +76,8 @@ export interface ListenOptions {
  * Bind `fetch` on 127.0.0.1:`port` (0 picks a free port).
  *
  * Loopback is shared by every user on the host, so each accepted connection
- * is paused and handed to the HTTP server only after the uid that owns its
- * client end (from `/proc/net/tcp`) is ours. Anything else, including a
+ * is paused and handed to the HTTP server only after the owner of its
+ * client end (uid from `/proc/net/tcp` or `lsof`, SID on Windows) is us. Anything else, including a
  * connection whose owner cannot be found, is destroyed before a byte of it
  * is read; this covers HTTP and WebSocket upgrades alike.
  *
@@ -97,7 +102,7 @@ export function listen(
     ...(http ? { serverOptions: http } : {}),
     ...(websocket ? { websocket: { server: websocket } } : {}),
   }) as Server;
-  const peerUid = peer.peerUid ?? readPeerUid;
+  const peerOwner = peer.peerOwner ?? linuxPeerOwner;
   /** Every accepted socket that is still open, checked or not. */
   const sockets = new Set<Socket>();
 
@@ -108,22 +113,22 @@ export function listen(
     socket.once('close', () => sockets.delete(socket));
     const client = { address: socket.remoteAddress, port: socket.remotePort };
     const local = { address: socket.localAddress, port: socket.localPort };
-    let uid: number | null = null;
+    let owner: string | null = null;
     if (client.address && client.port && local.address && local.port) {
       try {
-        uid = await peerUid(
+        owner = await peerOwner(
           { address: client.address, port: client.port },
           { address: local.address, port: local.port },
         );
       } catch {
-        uid = null;
+        owner = null;
       }
     }
     // close() destroys every tracked socket, including one whose check was
     // still running, so a late answer stops here.
     if (socket.destroyed) return;
-    if (!isPeerAllowed(uid, peer.uid)) {
-      peer.onRefused?.(uid);
+    if (!isPeerAllowed(owner, peer.owner)) {
+      peer.onRefused?.(owner);
       socket.destroy();
       return;
     }

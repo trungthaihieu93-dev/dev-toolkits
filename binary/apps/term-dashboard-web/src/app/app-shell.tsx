@@ -10,7 +10,13 @@ import { useInventory } from './shell-data';
 /** Sidebar entries that depend on the inventory. */
 function useFeatures(): SidebarFeatures {
   const inventory = useInventory();
-  if (inventory.status !== 'ready') return { gnomeTerminal: false, zsh: true };
+  if (inventory.status === 'loading') {
+    return { gnomeTerminal: false, zsh: true, platform: null };
+  }
+  if (inventory.status === 'error') {
+    // Older td builds and a failed inventory: show the Linux pages, as before.
+    return { gnomeTerminal: false, zsh: true, platform: 'linux' };
+  }
   const gnome = inventory.data.terminals.find(
     (t) => t.kind === 'gnome-terminal',
   );
@@ -18,6 +24,8 @@ function useFeatures(): SidebarFeatures {
   return {
     gnomeTerminal: Boolean(gnome?.installed && gnome.schemas),
     zsh: Boolean(zsh?.installed),
+    // td builds before cross-platform support report no platform (Linux).
+    platform: inventory.data.platform ?? 'linux',
   };
 }
 

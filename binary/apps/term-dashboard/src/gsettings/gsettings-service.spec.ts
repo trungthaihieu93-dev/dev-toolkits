@@ -138,7 +138,8 @@ const status = (p: Promise<unknown>) =>
   );
 const gsCalls = () => runner.calls.filter((c) => c.argv[0] === 'gsettings');
 
-describe('GSettingsService', () => {
+// gsettings (Ptyxis, GNOME Terminal) is Linux-only; XDG_DATA_DIRS is ':'-separated.
+describe.skipIf(process.platform === 'win32')('GSettingsService', () => {
   it('reports schemas from the XML and no GNOME Terminal schema', async () => {
     const ptyxis = await service.info('ptyxis');
     expect(ptyxis.installed).toBe(false);

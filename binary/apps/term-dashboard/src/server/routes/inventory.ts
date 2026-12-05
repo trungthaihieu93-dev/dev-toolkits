@@ -13,7 +13,6 @@ import {
   type TerminalInventory,
 } from '@dev-toolchain/term-config';
 import { compareBackupTimestamps } from '../../files/file-store';
-import { GHOSTTY_FILES } from '../../ghostty/ghostty-service';
 import { configFileOf } from '../../shell/shell-service';
 import { findExecutable } from '../../system/environment';
 import type { Services } from '../services';
@@ -54,19 +53,39 @@ async function shellInfo(
   };
 }
 
-/** `GET /api/inventory`: what is installed and which files exist. */
+/**
+ * `GET /api/inventory`: what is installed and which files exist, for this
+ * platform only. Nothing Linux-only (gsettings terminals) runs on macOS or
+ * Windows, and nothing runs for Ghostty on Windows, which it does not support.
+ */
 export function inventoryRoutes(app: Hono, s: Services): void {
   app.get(API_PATHS.inventory, async (c) => {
+    const { platform } = s;
+    const posix = platform !== 'windows';
     const loginShell = s.loginShell();
-    const [ghosttyVersion, ghosttyFiles, terminals, shells, pty] =
-      await Promise.all([
-        s.ghostty.version(),
-        Promise.all(GHOSTTY_FILES.map((id) => s.files.ref(id))),
-        Promise.all(TERMINAL_KINDS.map((k) => s.gsettings.info(k))),
-        Promise.all(SHELL_NAMES.map((sh) => shellInfo(s, sh, loginShell))),
-        s.pty.availability(),
-      ]);
+    const [
+      ghosttyVersion,
+      ghosttyFiles,
+      terminals,
+      shells,
+      windowsTerminal,
+      powershell,
+      pty,
+    ] = await Promise.all([
+      posix ? s.ghostty.version() : null,
+      Promise.all(s.ghostty.fileIds.map((id) => s.files.ref(id))),
+      platform === 'linux'
+        ? Promise.all(TERMINAL_KINDS.map((k) => s.gsettings.info(k)))
+        : [],
+      posix
+        ? Promise.all(SHELL_NAMES.map((sh) => shellInfo(s, sh, loginShell)))
+        : [],
+      posix ? null : s.windowsTerminal.refs().then((files) => ({ files })),
+      posix ? [] : s.powershell.info(),
+      s.pty.availability(),
+    ]);
     return c.json<TerminalInventory>({
+      platform,
       home: s.dirs.home,
       loginShell,
       ghostty: {
@@ -76,6 +95,8 @@ export function inventoryRoutes(app: Hono, s: Services): void {
       },
       terminals,
       shells,
+      windowsTerminal,
+      powershell,
       pty,
     });
   });

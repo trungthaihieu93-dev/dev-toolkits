@@ -8,7 +8,6 @@ import {
   readdir,
   readFile,
   realpath,
-  rename,
   rm,
   stat,
   unlink,
@@ -19,10 +18,14 @@ import type { Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import {
-  FILE_IDS,
   formatBackupTimestamp,
   isBackupTimestamp,
   isFileId,
+  isGhosttyFileId,
+  isPowerShellFileId,
+  isWindowsTerminalFileId,
+  jsoncSyntaxError,
+  PLATFORM_FILE_IDS,
   type BackupContent,
   type BackupRef,
   type BackupTimestamp,
@@ -38,11 +41,16 @@ import {
   errorMessage,
   HttpError,
   notFound,
+  unavailable,
   unprocessable,
 } from '../errors';
 import type { CommandRunner } from '../exec/command-runner';
+import { renameReplacing } from '../system/atomic-rename';
 import type { Dirs } from '../system/environment';
 import { KeyedMutex } from '../system/keyed-mutex';
+
+/** Windows has no POSIX mode bits: td neither copies nor sets them there. */
+const MODE_BITS = process.platform !== 'win32';
 
 /** Files larger than this are not read (and could not be saved anyway). */
 export const MAX_FILE_BYTES = 1024 * 1024;
@@ -82,11 +90,20 @@ interface Target {
   realPath: string;
 }
 
-type CheckKind = 'bash' | 'sh' | 'zsh' | 'ghostty';
+type CheckKind =
+  | 'bash'
+  | 'sh'
+  | 'zsh'
+  | 'ghostty'
+  | 'powershell'
+  | 'pwsh'
+  | 'jsonc';
 
 /**
  * `.profile` is sourced by `/bin/sh` (dash on Debian/Ubuntu) at graphical
  * login, so it gets the POSIX check; bash-only syntax there breaks login.
+ * Each PowerShell profile is parsed by its own edition: PowerShell 7 syntax
+ * (`??`, `&&`) does not parse in Windows PowerShell 5.1.
  */
 const CHECKS: Record<FileId, CheckKind> = {
   bashrc: 'bash',
@@ -98,20 +115,88 @@ const CHECKS: Record<FileId, CheckKind> = {
   zprofile: 'zsh',
   ghostty: 'ghostty',
   'ghostty-legacy': 'ghostty',
+  'ghostty-macos': 'ghostty',
+  'ghostty-macos-legacy': 'ghostty',
+  powershell_profile: 'powershell',
+  pwsh_profile: 'pwsh',
+  'windows-terminal': 'jsonc',
+  'windows-terminal-preview': 'jsonc',
+  'windows-terminal-unpackaged': 'jsonc',
 };
 
-function checkArgv(kind: CheckKind, file: string): string[] {
+/**
+ * The PowerShell parser on the file named by `TD_CHECK_FILE`: it parses and
+ * never runs the script. Single quotes only, so the text survives the
+ * command line of Windows PowerShell 5.1 unchanged.
+ */
+export const POWERSHELL_PARSE_COMMAND = [
+  '$errors = $null',
+  '[void][System.Management.Automation.Language.Parser]::ParseFile($env:TD_CHECK_FILE, [ref]$null, [ref]$errors)',
+  "foreach ($e in $errors) { 'line {0}: {1}' -f $e.Extent.StartLineNumber, $e.Message }",
+  'if ($errors.Count) { exit 1 }',
+].join('; ');
+
+interface CheckCommand {
+  argv: string[];
+  env?: Record<string, string>;
+}
+
+function checkCommand(kind: CheckKind, file: string): CheckCommand | null {
   switch (kind) {
     case 'bash':
-      return ['bash', '-n', file];
+      return { argv: ['bash', '-n', file] };
     case 'sh':
-      return ['sh', '-n', file];
+      return { argv: ['sh', '-n', file] };
     case 'zsh':
-      return ['zsh', '-n', file];
+      return { argv: ['zsh', '-n', file] };
     case 'ghostty':
-      return ['ghostty', '+validate-config', `--config-file=${file}`];
+      return {
+        argv: ['ghostty', '+validate-config', `--config-file=${file}`],
+      };
+    case 'powershell':
+    case 'pwsh':
+      return {
+        argv: [
+          kind === 'pwsh' ? 'pwsh' : 'powershell.exe',
+          '-NoLogo',
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          POWERSHELL_PARSE_COMMAND,
+        ],
+        env: { TD_CHECK_FILE: file },
+      };
+    case 'jsonc':
+      return null; // parsed in-process
   }
 }
+
+/** Where each Windows Terminal install keeps its settings, under `%LOCALAPPDATA%`. */
+const WINDOWS_TERMINAL_PATHS: Record<string, string[]> = {
+  'windows-terminal': [
+    'Packages',
+    'Microsoft.WindowsTerminal_8wekyb3d8bbwe',
+    'LocalState',
+    'settings.json',
+  ],
+  'windows-terminal-preview': [
+    'Packages',
+    'Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe',
+    'LocalState',
+    'settings.json',
+  ],
+  'windows-terminal-unpackaged': [
+    'Microsoft',
+    'Windows Terminal',
+    'settings.json',
+  ],
+};
+
+const MACOS_GHOSTTY = [
+  'Library',
+  'Application Support',
+  'com.mitchellh.ghostty',
+];
 
 const isErrno = (error: unknown, code: string) =>
   (error as NodeJS.ErrnoException | null)?.code === code;
@@ -130,6 +215,27 @@ async function realpathOr(path: string): Promise<string> {
     return await realpath(path);
   } catch {
     return path;
+  }
+}
+
+/**
+ * The real path a missing file would have: its nearest existing ancestor
+ * resolved (symlinks, and on Windows 8.3 short names such as `TONYTH~1`),
+ * then the missing part appended. Comparing an unresolved path with the
+ * resolved roots would refuse files that are inside them.
+ */
+async function realpathOfMissing(path: string): Promise<string> {
+  const missing: string[] = [];
+  let base = path;
+  for (;;) {
+    try {
+      return join(await realpath(base), ...missing.reverse());
+    } catch {
+      const parent = dirname(base);
+      if (parent === base) return path;
+      missing.push(basename(base));
+      base = parent;
+    }
   }
 }
 
@@ -191,8 +297,33 @@ export class FileStore {
     return this.dirs.backups;
   }
 
+  /** The file ids this platform uses; others are refused (404). */
+  get fileIds(): readonly FileId[] {
+    return PLATFORM_FILE_IDS[this.dirs.platform];
+  }
+
   pathOf(id: FileId): string {
-    const { home, configHome } = this.dirs;
+    const { home, configHome, platform } = this.dirs;
+    if (!PLATFORM_FILE_IDS[platform].includes(id)) {
+      throw notFound(`${id} is not a ${platform} file`);
+    }
+    if (isPowerShellFileId(id)) {
+      if (!this.dirs.documents) {
+        throw unavailable(
+          'the Documents folder (where PowerShell profiles live) could not be found',
+        );
+      }
+      return join(
+        this.dirs.documents,
+        id === 'pwsh_profile' ? 'PowerShell' : 'WindowsPowerShell',
+        'profile.ps1',
+      );
+    }
+    if (isWindowsTerminalFileId(id)) {
+      if (!this.dirs.localAppData)
+        throw unavailable('%LOCALAPPDATA% is not set');
+      return join(this.dirs.localAppData, ...WINDOWS_TERMINAL_PATHS[id]);
+    }
     switch (id) {
       case 'bashrc':
         return join(home, '.bashrc');
@@ -212,7 +343,22 @@ export class FileStore {
         return join(configHome, 'ghostty', 'config.ghostty');
       case 'ghostty-legacy':
         return join(configHome, 'ghostty', 'config');
+      case 'ghostty-macos':
+        return join(home, ...MACOS_GHOSTTY, 'config.ghostty');
+      case 'ghostty-macos-legacy':
+        return join(home, ...MACOS_GHOSTTY, 'config');
+      default:
+        throw notFound(`${id} has no path`);
     }
+  }
+
+  /** Folders a file id's real path must stay inside (symlinks included). */
+  private rootsOf(id: FileId): string[] {
+    if (isPowerShellFileId(id)) return [this.dirs.documents as string];
+    if (isWindowsTerminalFileId(id)) return [this.dirs.localAppData as string];
+    const roots = [this.dirs.home];
+    if (isGhosttyFileId(id)) roots.push(this.dirs.configHome);
+    return roots;
   }
 
   async ref(id: FileId): Promise<ConfigFileRef> {
@@ -341,7 +487,7 @@ export class FileStore {
         const check = await this.runCheck(item.id, tmp, path);
         if (!check.ok) {
           throw checkFailed(
-            `${check.argv[0]} check failed for ${path}`,
+            `${check.argv[0] ?? 'JSON'} check failed for ${path}`,
             check.output,
           );
         }
@@ -360,7 +506,7 @@ export class FileStore {
         const backup = current
           ? await this.backup(s.item.id, s.realPath)
           : null;
-        await rename(s.tmp, s.realPath);
+        await renameReplacing(s.tmp, s.realPath);
         s.tmp = '';
         const after = await this.advanceMtime(s.realPath, current);
         replaced.push({
@@ -418,7 +564,7 @@ export class FileStore {
           const st = await statOrNull(realPath);
           const tmp = await this.writeTemp(realPath, bytes, st);
           try {
-            await rename(tmp, realPath);
+            await renameReplacing(tmp, realPath);
           } catch (error) {
             await unlink(tmp).catch(() => undefined);
             throw error;
@@ -441,7 +587,7 @@ export class FileStore {
 
   /** Backups of `id` (every file when omitted), newest first. */
   async listBackups(id?: FileId): Promise<BackupRef[]> {
-    const ids = id ? [id] : FILE_IDS;
+    const ids = id ? [id] : this.fileIds;
     const out: BackupRef[] = [];
     for (const ts of await this.backupTimestamps()) {
       for (const fileId of ids) {
@@ -570,8 +716,9 @@ export class FileStore {
     const handle = await open(tmp, 'wx', PRIVATE_FILE_MODE);
     try {
       await handle.writeFile(content);
-      // Mode is set explicitly because the umask applies at creation.
-      await handle.chmod(st ? st.mode & 0o7777 : NEW_FILE_MODE);
+      // Mode is set explicitly because the umask applies at creation. On
+      // Windows the new file inherits the folder's ACL instead.
+      if (MODE_BITS) await handle.chmod(st ? st.mode & 0o7777 : NEW_FILE_MODE);
       await handle.sync();
     } catch (error) {
       await handle.close();
@@ -587,8 +734,21 @@ export class FileStore {
     tmp: string,
     displayPath: string,
   ): Promise<CheckResult> {
-    const argv = checkArgv(CHECKS[id], tmp);
-    const result = await this.runner.run(argv, { timeoutMs: 20_000 });
+    const command = checkCommand(CHECKS[id], tmp);
+    if (command === null) {
+      // JSONC: parsed in-process, no program to run.
+      const error = jsoncSyntaxError(await readFile(tmp, 'utf8'));
+      return {
+        ok: error === null,
+        argv: [],
+        output: error ? `${error}\n` : '',
+      };
+    }
+    const { argv } = command;
+    const result = await this.runner.run(argv, {
+      timeoutMs: 20_000,
+      ...(command.env ? { env: command.env } : {}),
+    });
     if (result.notFound) {
       return {
         ok: true,
@@ -618,10 +778,7 @@ export class FileStore {
   ): Promise<{ path: string; realPath: string }> {
     if (!isFileId(id)) throw badRequest('unknown file id');
     const path = this.pathOf(id);
-    const roots = [this.dirs.home];
-    if (id === 'ghostty' || id === 'ghostty-legacy') {
-      roots.push(this.dirs.configHome);
-    }
+    const roots = this.rootsOf(id);
     const realRoots = await Promise.all(roots.map(realpathOr));
 
     let realPath: string;
@@ -636,10 +793,14 @@ export class FileStore {
         throw badRequest(`${path} is a symlink to a missing file`);
       }
       if (createParent) await mkdir(dirname(path), { recursive: true });
-      const parent = await realpath(dirname(path)).catch(() => dirname(path));
-      realPath = join(parent, basename(path));
+      realPath = await realpathOfMissing(path);
     }
-    const inside = realRoots.some((root) => realPath.startsWith(root + sep));
+    // Windows paths are case-insensitive.
+    const fold = (p: string) =>
+      process.platform === 'win32' ? p.toLowerCase() : p;
+    const inside = realRoots.some((root) =>
+      fold(realPath).startsWith(fold(root.endsWith(sep) ? root : root + sep)),
+    );
     if (!inside) {
       throw badRequest(
         `${path} resolves to ${realPath}, outside ${roots.join(' and ')}; td does not edit it`,

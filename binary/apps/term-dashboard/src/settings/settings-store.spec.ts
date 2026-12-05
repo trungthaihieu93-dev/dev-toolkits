@@ -49,7 +49,9 @@ describe('SettingsStore', () => {
       terminalShell: '/usr/bin/zsh',
     });
     expect(JSON.parse(await readFile(store.path, 'utf8'))).toEqual(next);
-    expect((await stat(store.path)).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') {
+      expect((await stat(store.path)).mode & 0o777).toBe(0o600);
+    }
     expect(
       (await readdir(dirname(store.path))).filter((n) => n.endsWith('.tmp')),
     ).toEqual([]);

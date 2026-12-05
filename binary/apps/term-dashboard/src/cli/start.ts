@@ -7,9 +7,11 @@ import {
 import type { AccessPolicy } from '../server/guard';
 import {
   findRunningInstance,
+  readInstanceFile,
   removeInstanceFile,
   requestLaunchCode,
   writeInstanceFile,
+  type InstanceInfo,
 } from '../server/instance';
 import {
   createWebSocketServer,
@@ -18,6 +20,7 @@ import {
   PortInUseError,
   type RunningServer,
 } from '../server/listen';
+import type { PeerOwnerProbe } from '../server/peer-owner';
 import type { Services } from '../server/services';
 import { createSessionStore, LAUNCH_CODE_TTL_MS } from '../server/session';
 
@@ -35,7 +38,28 @@ export interface StartOptions {
 export interface StartDeps {
   out: TextSink;
   err: TextSink;
-  uid: number;
+  /** POSIX uid (root is refused; owns the instance file); null on Windows. */
+  uid: number | null;
+  /** Owner id the peer check admits: the uid as text, or the Windows SID. */
+  owner: string;
+  /** Windows: the process token is elevated (refused, like root). */
+  elevated?: boolean;
+  /** Owner of each client socket; defaults to the Linux `/proc` lookup. */
+  peerOwner?: PeerOwnerProbe;
+  /**
+   * Ends terminals a crashed td left behind (macOS, Windows). When set, td
+   * also records its terminal pids in the instance file for the next td.
+   */
+  sweepOrphans?: (stale: {
+    tdPid: number;
+    ptys: number[];
+  }) => Promise<number[]>;
+  /**
+   * How long to wait for a running td to answer (2 s when unset). Each new
+   * connection to td waits for its peer-owner check, which takes about 2 s
+   * on Windows (a PowerShell run).
+   */
+  probeTimeoutMs?: number;
   pid: number;
   version: string;
   instanceFile: string;
@@ -63,6 +87,32 @@ const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /**
+ * A stale instance file (its td is gone) may list terminals that td left
+ * running when it died without its exit handlers; end them. Never fails
+ * the start.
+ */
+async function sweepStale(deps: StartDeps): Promise<void> {
+  if (!deps.sweepOrphans) return;
+  try {
+    const stale = await readInstanceFile(deps.instanceFile, deps.uid);
+    if (!stale?.ptys?.length || deps.isAlive(stale.pid)) return;
+    const ended = await deps.sweepOrphans({
+      tdPid: stale.pid,
+      ptys: stale.ptys,
+    });
+    if (ended.length > 0) {
+      deps.err.write(
+        `td: ended ${ended.length} terminal process(es) left by a td that stopped unexpectedly\n`,
+      );
+    }
+  } catch (error) {
+    deps.err.write(
+      `td: could not check for leftover terminals: ${message(error)}\n`,
+    );
+  }
+}
+
+/**
  * Start the dashboard server, or hand over to the instance that is already
  * running. Resolves with the exit code once the server has shut down (on
  * SIGINT, SIGTERM or SIGHUP) or immediately when nothing was started.
@@ -78,15 +128,28 @@ export async function startServer(
     );
     return EXIT.error;
   }
+  if (deps.elevated) {
+    err.write(
+      'td: refusing to start the server as Administrator (elevated); run td from a normal, non-elevated terminal\n',
+    );
+    return EXIT.error;
+  }
 
   const open = (url: string) => {
     if (opts.open && deps.canOpenBrowser) deps.openUrl(url);
   };
 
-  const running = await findRunningInstance(deps.instanceFile, deps);
+  const running = await findRunningInstance(deps.instanceFile, {
+    ...deps,
+    ...(deps.probeTimeoutMs ? { timeoutMs: deps.probeTimeoutMs } : {}),
+  });
   if (running) {
     try {
-      const code = await requestLaunchCode(running, deps.fetch);
+      const code = await requestLaunchCode(
+        running,
+        deps.fetch,
+        deps.probeTimeoutMs,
+      );
       const url = launchUrl(`http://${LOOPBACK}:${running.port}`, code);
       out.write(`td already running (pid ${running.pid})\n${url}\n`);
       open(url);
@@ -98,6 +161,7 @@ export async function startServer(
       return EXIT.error;
     }
   }
+  await sweepStale(deps);
 
   let boundPort = opts.port;
   const policy: AccessPolicy = {
@@ -116,20 +180,22 @@ export async function startServer(
     notice: (line) => err.write(`${line}\n`),
   });
 
-  const refusedUids = new Set<number | string>();
+  const refusedOwners = new Set<string>();
+  const ownerKind = deps.uid === null ? 'SID' : 'uid';
   let server: RunningServer;
   try {
     server = await listen(app.fetch, opts.port, {
       websocket: services ? createWebSocketServer() : undefined,
       peer: {
-        uid: deps.uid,
-        onRefused: (uid) => {
-          // One line per foreign uid, so a flood cannot fill the terminal.
-          const key = uid ?? 'unknown';
-          if (refusedUids.has(key)) return;
-          refusedUids.add(key);
+        owner: deps.owner,
+        ...(deps.peerOwner ? { peerOwner: deps.peerOwner } : {}),
+        onRefused: (owner) => {
+          // One line per foreign owner, so a flood cannot fill the terminal.
+          const key = owner ?? 'unknown';
+          if (refusedOwners.has(key)) return;
+          refusedOwners.add(key);
           err.write(
-            `td: refused a connection from ${uid === null ? 'a socket whose owner could not be found' : `another local user (uid ${uid})`}; further ones are refused silently\n`,
+            `td: refused a connection from ${owner === null ? 'a socket whose owner could not be found' : `another local user (${ownerKind} ${owner})`}; further ones are refused silently\n`,
           );
         },
       },
@@ -146,20 +212,40 @@ export async function startServer(
   }
   boundPort = server.port;
 
+  const instance: InstanceInfo = {
+    port: boundPort,
+    pid: deps.pid,
+    instanceSecret: session.instanceSecret,
+  };
   try {
-    await writeInstanceFile(deps.instanceFile, {
-      port: boundPort,
-      pid: deps.pid,
-      instanceSecret: session.instanceSecret,
-    });
+    await writeInstanceFile(deps.instanceFile, instance);
   } catch (error) {
     await server.close();
     err.write(`td: could not write ${deps.instanceFile}: ${message(error)}\n`);
     return EXIT.error;
   }
-  deps.cleanups.register(() =>
-    removeInstanceFile(deps.instanceFile, deps.pid, deps.uid),
-  );
+  // Writes are chained: each one replaces the file with the latest pids.
+  let recording = true;
+  let writing = Promise.resolve();
+  if (services && deps.sweepOrphans) {
+    services.pty.onSessionsChanged((ptys) => {
+      if (!recording) return;
+      writing = writing
+        .then(() => writeInstanceFile(deps.instanceFile, { ...instance, ptys }))
+        .catch((error: unknown) => {
+          err.write(
+            `td: could not record terminals in ${deps.instanceFile}: ${message(error)}\n`,
+          );
+        });
+    });
+  }
+  // Runs last: a pid write queued while terminals closed must not
+  // recreate the file after it was removed.
+  deps.cleanups.register(async () => {
+    recording = false;
+    await writing;
+    await removeInstanceFile(deps.instanceFile, deps.pid, deps.uid);
+  });
   deps.cleanups.register(() => server.close());
   // Registered last, so it runs first: terminals end before the server stops.
   if (services) deps.cleanups.register(() => services.close());

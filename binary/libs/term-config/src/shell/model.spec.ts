@@ -490,18 +490,24 @@ describe('sourcing hostile values in a temp HOME', () => {
     );
   });
 
-  it('bash puts PATH entries in order with ~ expanded at runtime', () => {
-    writeFileSync(join(home, 'rc'), `${renderBlock(full, 'bash')}\n`);
-    const out = execFileSync(
-      'bash',
-      ['--norc', '-c', 'source "$HOME/rc"; printf %s "$PATH"'],
-      {
-        env: { ...env(), PATH: '/usr/bin:/bin' },
-        encoding: 'utf8',
-      },
-    );
-    expect(out).toBe(`${home}/.local/bin:/opt/tools/bin:/usr/bin:/bin:${home}`);
-  });
+  // Runs bash with PATH=/usr/bin:/bin, which has no bash on Windows (Git Bash).
+  it.skipIf(process.platform === 'win32')(
+    'bash puts PATH entries in order with ~ expanded at runtime',
+    () => {
+      writeFileSync(join(home, 'rc'), `${renderBlock(full, 'bash')}\n`);
+      const out = execFileSync(
+        'bash',
+        ['--norc', '-c', 'source "$HOME/rc"; printf %s "$PATH"'],
+        {
+          env: { ...env(), PATH: '/usr/bin:/bin' },
+          encoding: 'utf8',
+        },
+      );
+      expect(out).toBe(
+        `${home}/.local/bin:/opt/tools/bin:/usr/bin:/bin:${home}`,
+      );
+    },
+  );
 
   it.skipIf(!hasZsh)(
     'the omz block takes effect: oh-my-zsh sees the managed theme and plugins',

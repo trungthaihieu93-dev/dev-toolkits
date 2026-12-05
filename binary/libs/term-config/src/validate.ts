@@ -5,10 +5,16 @@
  */
 import {
   FILE_IDS,
+  GHOSTTY_FILE_IDS,
+  POWERSHELL_FILE_IDS,
   SHELL_NAMES,
   TERMINAL_KINDS,
+  WINDOWS_TERMINAL_FILE_IDS,
   type FileId,
+  type GhosttyFileId,
   type GhosttySchema,
+  type PowerShellFileId,
+  type WindowsTerminalFileId,
   type ShellName,
   type TerminalKind,
 } from './api';
@@ -25,6 +31,28 @@ const isString = (value: unknown): value is string => typeof value === 'string';
 
 export function isFileId(value: unknown): value is FileId {
   return isString(value) && (FILE_IDS as readonly string[]).includes(value);
+}
+
+export function isGhosttyFileId(value: unknown): value is GhosttyFileId {
+  return (
+    isString(value) && (GHOSTTY_FILE_IDS as readonly string[]).includes(value)
+  );
+}
+
+export function isPowerShellFileId(value: unknown): value is PowerShellFileId {
+  return (
+    isString(value) &&
+    (POWERSHELL_FILE_IDS as readonly string[]).includes(value)
+  );
+}
+
+export function isWindowsTerminalFileId(
+  value: unknown,
+): value is WindowsTerminalFileId {
+  return (
+    isString(value) &&
+    (WINDOWS_TERMINAL_FILE_IDS as readonly string[]).includes(value)
+  );
 }
 
 export function isShellName(value: unknown): value is ShellName {

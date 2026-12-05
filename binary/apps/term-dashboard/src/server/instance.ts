@@ -1,14 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import {
-  chmod,
-  lstat,
-  mkdir,
-  readFile,
-  rename,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { chmod, lstat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join } from 'node:path';
+import type { TdPlatform } from '@dev-toolchain/term-config';
+import { renameReplacing } from '../system/atomic-rename';
 import { LOOPBACK } from './listen';
 import { instanceProof, secretsEqual } from './session';
 
@@ -17,21 +11,38 @@ export interface InstanceInfo {
   port: number;
   pid: number;
   instanceSecret: string;
+  /**
+   * Pids of the terminal processes td started (macOS `script`, Windows
+   * PowerShell), so a later td can end the ones a crashed td left behind.
+   */
+  ptys?: number[];
 }
 
+/** At most this many terminal pids are recorded (and trusted). */
+const MAX_RECORDED_PTYS = 64;
+
 /**
- * `$XDG_RUNTIME_DIR/term-dashboard/instance.json`, or
- * `~/.local/state/term-dashboard/instance.json` without XDG_RUNTIME_DIR.
+ * Where the instance file lives:
+ * - Linux: `$XDG_RUNTIME_DIR/term-dashboard/instance.json`, or
+ *   `~/.local/state/term-dashboard/instance.json` without XDG_RUNTIME_DIR;
+ * - macOS: `$TMPDIR/term-dashboard/instance.json` (TMPDIR is per user);
+ * - Windows: `%LOCALAPPDATA%\term-dashboard\instance.json`.
  */
 export function instanceFilePath(
   env: Readonly<Record<string, string | undefined>>,
   home: string,
+  platform: TdPlatform = 'linux',
 ): string {
-  const runtime = env['XDG_RUNTIME_DIR'];
+  const absolute = (name: string) => {
+    const v = env[name];
+    return v && isAbsolute(v) ? v : null;
+  };
   const base =
-    runtime && runtime.startsWith('/')
-      ? runtime
-      : join(home, '.local', 'state');
+    platform === 'windows'
+      ? (absolute('LOCALAPPDATA') ?? join(home, 'AppData', 'Local'))
+      : ((platform === 'macos'
+          ? absolute('TMPDIR')
+          : absolute('XDG_RUNTIME_DIR')) ?? join(home, '.local', 'state'));
   return join(base, 'term-dashboard', 'instance.json');
 }
 
@@ -43,7 +54,7 @@ function parseInstance(text: string): InstanceInfo | null {
     return null;
   }
   if (typeof data !== 'object' || data === null) return null;
-  const { port, pid, instanceSecret } = data as Record<string, unknown>;
+  const { port, pid, instanceSecret, ptys } = data as Record<string, unknown>;
   const isPort = (v: unknown): v is number =>
     Number.isInteger(v) && (v as number) > 0 && (v as number) < 65536;
   const isPid = (v: unknown): v is number =>
@@ -55,7 +66,15 @@ function parseInstance(text: string): InstanceInfo | null {
   ) {
     return null;
   }
-  return { port, pid, instanceSecret };
+  const info: InstanceInfo = { port, pid, instanceSecret };
+  if (
+    Array.isArray(ptys) &&
+    ptys.length <= MAX_RECORDED_PTYS &&
+    ptys.every(isPid)
+  ) {
+    info.ptys = ptys;
+  }
+  return info;
 }
 
 /** Write the instance file atomically: folder 0700, file 0600. */
@@ -72,7 +91,7 @@ export async function writeInstanceFile(
       mode: 0o600,
       flag: 'wx',
     });
-    await rename(tmp, file);
+    await renameReplacing(tmp, file);
   } catch (error) {
     await rm(tmp, { force: true });
     throw error;
@@ -80,16 +99,20 @@ export async function writeInstanceFile(
 }
 
 /**
- * Read the instance file, trusting it only when it is a regular file owned by
- * `uid` with mode 0600 and well-formed contents. Anything else returns null.
+ * Read the instance file, trusting it only when it is a regular file (not a
+ * link) with well-formed contents, and on POSIX also owned by `uid` with mode
+ * 0600. `uid` is null on Windows, which has neither: there the file is
+ * private because `%LOCALAPPDATA%` is readable by its user only. Anything
+ * else returns null.
  */
 export async function readInstanceFile(
   file: string,
-  uid: number,
+  uid: number | null,
 ): Promise<InstanceInfo | null> {
   try {
     const info = await lstat(file);
-    if (!info.isFile() || info.uid !== uid || (info.mode & 0o777) !== 0o600) {
+    if (!info.isFile()) return null;
+    if (uid !== null && (info.uid !== uid || (info.mode & 0o777) !== 0o600)) {
       return null;
     }
     return parseInstance(await readFile(file, 'utf8'));
@@ -103,7 +126,7 @@ export async function readInstanceFile(
 export async function removeInstanceFile(
   file: string,
   pid: number,
-  uid: number,
+  uid: number | null,
 ): Promise<void> {
   const current = await readInstanceFile(file, uid);
   if (current?.pid === pid) await rm(file, { force: true });
@@ -123,7 +146,7 @@ export function isProcessAlive(pid: number): boolean {
 }
 
 export interface InstanceProbeDeps {
-  uid: number;
+  uid: number | null;
   fetch: typeof fetch;
   isAlive: (pid: number) => boolean;
   timeoutMs?: number;

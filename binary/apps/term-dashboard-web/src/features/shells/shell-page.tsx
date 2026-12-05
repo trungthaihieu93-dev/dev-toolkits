@@ -1,6 +1,7 @@
 import {
   API_PATHS,
   CONFIG_MODE_FILE_IDS,
+  FILE_LABELS,
   emptyShellModel,
   SHELL_FILE_IDS,
   validateShellModel,
@@ -13,7 +14,7 @@ import {
   type ShellName,
 } from '@dev-toolchain/term-config';
 import { RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useInventory } from '../../app/shell-data';
 import { StatePanel } from '../../components/state-panel';
 import { Badge } from '../../components/ui/badge';
@@ -42,17 +43,7 @@ import { ShellConfigForm } from './shell-config-form';
 
 export type ShellMode = 'config' | 'monaco';
 
-const FILE_NAMES: Record<FileId, string> = {
-  bashrc: '.bashrc',
-  bash_profile: '.bash_profile',
-  bash_aliases: '.bash_aliases',
-  profile: '.profile',
-  zshrc: '.zshrc',
-  zshenv: '.zshenv',
-  zprofile: '.zprofile',
-  ghostty: 'config.ghostty',
-  'ghostty-legacy': 'config',
-};
+const FILE_NAMES: Readonly<Record<FileId, string>> = FILE_LABELS;
 
 /** Drop an oh-my-zsh part that sets nothing, so it compares equal to "absent". */
 export function normalizeModel(model: ShellBlockModel): ShellBlockModel {
@@ -133,12 +124,13 @@ export function ShellPage({ shell }: { shell: ShellName }) {
 
   // A newly loaded view resets a draft only when it still equals the view
   // it was based on (or the file changed): edits typed while a reload ran
-  // are kept, and stay dirty against the new view.
-  const base = useRef<ShellFileView | null>(null);
-  useEffect(() => {
-    if (!view) return;
-    const prev = base.current;
-    base.current = view;
+  // are kept, and stay dirty against the new view. This runs during render,
+  // not in an effect, so no frame shows the new view with the old drafts
+  // (an empty editor and a dirty save bar).
+  const [base, setBase] = useState<ShellFileView | null>(null);
+  if (view && view !== base) {
+    const prev = base;
+    setBase(view);
     const sameFile = prev?.fileId === view.fileId;
     const prevModel = prev?.model ? normalizeModel(prev.model) : null;
     setModel((m) =>
@@ -148,8 +140,8 @@ export function ShellPage({ shell }: { shell: ShellName }) {
           : null
         : m,
     );
-    setRaw((r) => (!sameFile || r === prev.content ? view.content : r));
-  }, [view]);
+    setRaw((r) => (!sameFile || r === prev?.content ? view.content : r));
+  }
 
   const catalog = useResource((a) =>
     shell === 'zsh'

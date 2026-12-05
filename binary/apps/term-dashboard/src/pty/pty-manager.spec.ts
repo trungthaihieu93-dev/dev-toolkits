@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { PtyServerMessage } from '@dev-toolchain/term-config';
 import { createActivityBus } from '../exec/activity-bus';
 import { ProcessCommandRunner } from '../exec/command-runner';
@@ -17,6 +19,8 @@ import {
 } from './pty-manager';
 
 const ready = await haveBinaries('script', 'setpriv', 'stty', 'pgrep');
+const hasWindowsPowerShell =
+  process.platform === 'win32' && (await haveBinaries('powershell.exe'));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function deferred<T>() {
@@ -193,4 +197,82 @@ describe.skipIf(!ready)('PtyManager', () => {
     expect(slow.count).toBe(0);
     expect(socket.pid()).toBeNull();
   });
+});
+
+describe('PtyManager per platform', () => {
+  let sbx: Sandbox;
+  beforeEach(async () => {
+    sbx = await createSandbox('td-ptyp-');
+  });
+  afterEach(() => sbx.cleanup());
+
+  const manager = (
+    platform: 'linux' | 'macos' | 'windows',
+    shell: string,
+    env = sbx.env,
+  ) =>
+    new PtyManager({
+      runner: new ProcessCommandRunner(createActivityBus(), env),
+      env,
+      home: sbx.home,
+      shell: async () => shell,
+      platform,
+    });
+
+  it('names the missing program on Linux and macOS', async () => {
+    const empty = { ...sbx.env, PATH: join(sbx.root, 'nothing') };
+    expect(await manager('linux', '/bin/sh', empty).availability()).toEqual({
+      available: false,
+      reason:
+        'the Terminal page needs util-linux `script`, which is not installed',
+    });
+    expect(await manager('macos', '/bin/sh', empty).availability()).toEqual({
+      available: false,
+      reason: 'the Terminal page needs macOS `script`, which is not installed',
+    });
+  });
+
+  it('is available but limited on Windows, and lists the limits', async () => {
+    const a = await manager('windows', 'powershell.exe').availability();
+    expect(a.available).toBe(true);
+    expect(a.limited?.join(' ')).toMatch(/Ctrl\+C/);
+    expect(a.limited?.join(' ')).toMatch(/password/);
+  });
+
+  it('runs only PowerShell on Windows', async () => {
+    const cmd = join(sbx.root, 'cmd.exe');
+    await writeFile(cmd, '', { mode: 0o755 });
+    const m = manager('windows', cmd);
+    const socket = new FakeSocket();
+    m.connect(socket);
+    await until(() => socket.closed !== null, 5000, 'refusal');
+    expect(socket.closed).toBe(WS_CLOSE.policy);
+    expect(socket.messages).toEqual([
+      { type: 'error', message: expect.stringContaining('runs PowerShell') },
+    ]);
+    expect(m.count).toBe(0);
+  });
+
+  it.runIf(hasWindowsPowerShell)(
+    'starts Windows PowerShell on pipes and reports its pid to the listener',
+    async () => {
+      const m = manager('windows', 'powershell.exe');
+      const changes: number[][] = [];
+      m.onSessionsChanged((pids) => changes.push(pids));
+      const socket = new FakeSocket();
+      const conn = m.connect(socket);
+      await until(() => socket.pid() !== null, 30_000, 'ready');
+      expect(changes).toEqual([[socket.pid()]]);
+      conn.message(new TextEncoder().encode('exit\r'));
+      await until(() => socket.closed !== null, 30_000, 'exit');
+      expect(socket.messages).toContainEqual({
+        type: 'exit',
+        code: 0,
+        signal: null,
+      });
+      expect(changes[changes.length - 1]).toEqual([]);
+      await m.closeAll();
+    },
+    60_000,
+  );
 });

@@ -25,8 +25,11 @@ import { createSandbox, haveBinaries, type Sandbox } from '../testing/sandbox';
 import { compareBackupTimestamps, FileStore } from './file-store';
 import { previewWrite } from './preview';
 
+/** Windows: no POSIX modes, and symlinks need Developer Mode or admin rights. */
+const windows = process.platform === 'win32';
 const hasBash = await haveBinaries('bash');
-const hasDash = await haveBinaries('sh', 'bash');
+// On Windows, sh is Git's bash in POSIX mode, which accepts bash syntax.
+const hasDash = !windows && (await haveBinaries('sh', 'bash'));
 
 let sbx: Sandbox;
 let store: FileStore;
@@ -97,30 +100,36 @@ describe('FileStore', () => {
     },
   );
 
-  it('refuses symlinks that lead outside HOME, for reads and writes', async () => {
-    const outside = join(sbx.root, 'outside-rc');
-    await writeFile(outside, 'echo outside\n');
-    await symlink(outside, bashrc());
-    await expectStatus(store.read('bashrc'), 400);
-    await expectStatus(
-      store.write('bashrc', 'echo hacked\n', { baseMtimeMs: null }),
-      400,
-    );
-    expect(await readFile(outside, 'utf8')).toBe('echo outside\n');
-  });
+  it.skipIf(windows)(
+    'refuses symlinks that lead outside HOME, for reads and writes',
+    async () => {
+      const outside = join(sbx.root, 'outside-rc');
+      await writeFile(outside, 'echo outside\n');
+      await symlink(outside, bashrc());
+      await expectStatus(store.read('bashrc'), 400);
+      await expectStatus(
+        store.write('bashrc', 'echo hacked\n', { baseMtimeMs: null }),
+        400,
+      );
+      expect(await readFile(outside, 'utf8')).toBe('echo outside\n');
+    },
+  );
 
-  it('refuses a folder symlink on the path that leads outside the roots', async () => {
-    const outside = join(sbx.root, 'outside-ghostty');
-    await mkdir(outside);
-    await symlink(outside, join(sbx.env['XDG_CONFIG_HOME'], 'ghostty'));
-    await expectStatus(
-      store.write('ghostty', 'font-size = 12\n', { baseMtimeMs: null }),
-      400,
-    );
-    expect(await readdir(outside)).toEqual([]);
-  });
+  it.skipIf(windows)(
+    'refuses a folder symlink on the path that leads outside the roots',
+    async () => {
+      const outside = join(sbx.root, 'outside-ghostty');
+      await mkdir(outside);
+      await symlink(outside, join(sbx.env['XDG_CONFIG_HOME'], 'ghostty'));
+      await expectStatus(
+        store.write('ghostty', 'font-size = 12\n', { baseMtimeMs: null }),
+        400,
+      );
+      expect(await readdir(outside)).toEqual([]);
+    },
+  );
 
-  it.skipIf(!hasBash)(
+  it.skipIf(!hasBash || windows)(
     'writes the real file behind a symlink inside HOME',
     async () => {
       const real = join(sbx.home, 'dotfiles', 'bashrc');
@@ -167,7 +176,7 @@ describe('FileStore', () => {
     },
   );
 
-  it.skipIf(!hasBash)('preserves the file mode', async () => {
+  it.skipIf(!hasBash || windows)('preserves the file mode', async () => {
     await writeFile(bashrc(), 'echo one\n');
     await chmod(bashrc(), 0o640);
     const snap = await store.read('bashrc');
@@ -188,11 +197,13 @@ describe('FileStore', () => {
         ts: '20261108T050000Z',
       });
       const backup = saved.backup as NonNullable<typeof saved.backup>;
-      expect((await stat(backup.path)).mode & 0o777).toBe(0o600);
-      expect((await stat(join(store.backupsDir, backup.ts))).mode & 0o777).toBe(
-        0o700,
-      );
-      expect((await stat(store.backupsDir)).mode & 0o777).toBe(0o700);
+      if (!windows) {
+        expect((await stat(backup.path)).mode & 0o777).toBe(0o600);
+        expect(
+          (await stat(join(store.backupsDir, backup.ts))).mode & 0o777,
+        ).toBe(0o700);
+        expect((await stat(store.backupsDir)).mode & 0o777).toBe(0o700);
+      }
       expect(await readFile(backup.path, 'utf8')).toBe('export TOKEN=secret\n');
 
       const restored = await store.restore('bashrc', backup.ts);
@@ -362,70 +373,76 @@ describe('FileStore safety', () => {
     expect(backup.content).toBe('\uFEFF# with BOM\n');
   });
 
-  it('serialises concurrent writes through two ids that alias one file', async () => {
-    // Each syntax check waits until the other save has reached its own (or
-    // 200 ms pass), so two unserialised saves both pass every mtime check.
-    const waiting: (() => void)[] = [];
-    const runner: CommandRunner = {
-      run: () =>
-        new Promise<CommandResult>((resolve) => {
-          const releaseAll = () => {
-            for (const release of waiting.splice(0)) release();
-          };
-          waiting.push(() =>
-            resolve({
-              code: 0,
-              signal: null,
-              stdout: '',
-              stderr: '',
-              durationMs: 0,
-            }),
-          );
-          if (waiting.length === 2) releaseAll();
-          else setTimeout(releaseAll, 200);
-        }),
-    };
-    const s = new FileStore(resolveDirs(sbx.env, sbx.home), runner);
-    // ~/.bash_profile -> .profile: two ids, one real file.
-    await writeFile(join(sbx.home, '.profile'), 'echo base\n');
-    await symlink('.profile', join(sbx.home, '.bash_profile'));
-    const base = (await s.read('profile')).mtimeMs;
-    expect((await s.read('bash_profile')).mtimeMs).toBe(base);
+  it.skipIf(windows)(
+    'serialises concurrent writes through two ids that alias one file',
+    async () => {
+      // Each syntax check waits until the other save has reached its own (or
+      // 200 ms pass), so two unserialised saves both pass every mtime check.
+      const waiting: (() => void)[] = [];
+      const runner: CommandRunner = {
+        run: () =>
+          new Promise<CommandResult>((resolve) => {
+            const releaseAll = () => {
+              for (const release of waiting.splice(0)) release();
+            };
+            waiting.push(() =>
+              resolve({
+                code: 0,
+                signal: null,
+                stdout: '',
+                stderr: '',
+                durationMs: 0,
+              }),
+            );
+            if (waiting.length === 2) releaseAll();
+            else setTimeout(releaseAll, 200);
+          }),
+      };
+      const s = new FileStore(resolveDirs(sbx.env, sbx.home), runner);
+      // ~/.bash_profile -> .profile: two ids, one real file.
+      await writeFile(join(sbx.home, '.profile'), 'echo base\n');
+      await symlink('.profile', join(sbx.home, '.bash_profile'));
+      const base = (await s.read('profile')).mtimeMs;
+      expect((await s.read('bash_profile')).mtimeMs).toBe(base);
 
-    const results = await Promise.allSettled([
-      s.write('profile', 'echo a\n', { baseMtimeMs: base }),
-      s.write('bash_profile', 'echo b\n', { baseMtimeMs: base }),
-    ]);
-    const failed = results.filter(
-      (r): r is PromiseRejectedResult => r.status === 'rejected',
-    );
-    expect(failed).toHaveLength(1);
-    expect((failed[0].reason as HttpError).status).toBe(409);
-    expect(await readFile(join(sbx.home, '.profile'), 'utf8')).toBe(
-      results[0].status === 'fulfilled' ? 'echo a\n' : 'echo b\n',
-    );
-    expect(
-      (await lstat(join(sbx.home, '.bash_profile'))).isSymbolicLink(),
-    ).toBe(true);
-  });
+      const results = await Promise.allSettled([
+        s.write('profile', 'echo a\n', { baseMtimeMs: base }),
+        s.write('bash_profile', 'echo b\n', { baseMtimeMs: base }),
+      ]);
+      const failed = results.filter(
+        (r): r is PromiseRejectedResult => r.status === 'rejected',
+      );
+      expect(failed).toHaveLength(1);
+      expect((failed[0].reason as HttpError).status).toBe(409);
+      expect(await readFile(join(sbx.home, '.profile'), 'utf8')).toBe(
+        results[0].status === 'fulfilled' ? 'echo a\n' : 'echo b\n',
+      );
+      expect(
+        (await lstat(join(sbx.home, '.bash_profile'))).isSymbolicLink(),
+      ).toBe(true);
+    },
+  );
 
-  it('refuses one save that names two ids aliasing one file', async () => {
-    // A backstop: callers that know about aliases (GhosttyService) send the
-    // shared file once; a direct save naming it twice is still refused.
-    await writeFile(join(sbx.home, '.profile'), 'echo base\n');
-    await symlink('.profile', join(sbx.home, '.bash_profile'));
-    const base = (await store.read('profile')).mtimeMs;
-    await expectStatus(
-      store.writeMany([
-        { id: 'profile', content: 'echo a\n', baseMtimeMs: base },
-        { id: 'bash_profile', content: 'echo b\n', baseMtimeMs: base },
-      ]),
-      400,
-    );
-    expect(await readFile(join(sbx.home, '.profile'), 'utf8')).toBe(
-      'echo base\n',
-    );
-  });
+  it.skipIf(windows)(
+    'refuses one save that names two ids aliasing one file',
+    async () => {
+      // A backstop: callers that know about aliases (GhosttyService) send the
+      // shared file once; a direct save naming it twice is still refused.
+      await writeFile(join(sbx.home, '.profile'), 'echo base\n');
+      await symlink('.profile', join(sbx.home, '.bash_profile'));
+      const base = (await store.read('profile')).mtimeMs;
+      await expectStatus(
+        store.writeMany([
+          { id: 'profile', content: 'echo a\n', baseMtimeMs: base },
+          { id: 'bash_profile', content: 'echo b\n', baseMtimeMs: base },
+        ]),
+        400,
+      );
+      expect(await readFile(join(sbx.home, '.profile'), 'utf8')).toBe(
+        'echo base\n',
+      );
+    },
+  );
 
   it.skipIf(!hasDash)(
     'checks .profile with sh -n and bash files with bash -n',
@@ -459,7 +476,8 @@ describe('FileStore safety', () => {
     const main = () => join(ghosttyDir(), 'config.ghostty');
     const legacy = () => join(ghosttyDir(), 'config');
     const isLegacyCheck = (argv: readonly string[]) =>
-      argv[0] === 'ghostty' && /\/\.config\.td-[0-9a-f]+\.tmp$/.test(argv[2]);
+      argv[0] === 'ghostty' &&
+      /[\\/]\.config\.td-[0-9a-f]+\.tmp$/.test(argv[2]);
 
     async function twoFiles(onCheck: (argv: readonly string[]) => void) {
       await mkdir(ghosttyDir(), { recursive: true });
@@ -505,33 +523,37 @@ describe('FileStore safety', () => {
       expect(await s.listBackups()).toEqual([]);
     });
 
-    it('puts the first file back when writing the second fails', async () => {
-      const { s, a, b } = await twoFiles((argv) => {
-        // The second file becomes unreadable, so its backup fails.
-        if (isLegacyCheck(argv)) chmodSync(legacy(), 0o000);
-      });
-      const error = await s
-        .writeMany([
-          {
-            id: 'ghostty',
-            content: 'font-size = 12\n',
-            baseMtimeMs: a.mtimeMs,
-          },
-          {
-            id: 'ghostty-legacy',
-            content: 'theme = new\n',
-            baseMtimeMs: b.mtimeMs,
-          },
-        ])
-        .then(
-          () => null,
-          (e: unknown) => e as Error,
-        );
-      await chmod(legacy(), 0o644);
-      expect(error?.message).toMatch(/config\.ghostty was put back/);
-      expect(await readFile(main(), 'utf8')).toBe('font-size = 10\n');
-      expect(await readFile(legacy(), 'utf8')).toBe('theme = old\n');
-      expect(await tmpLeftovers(ghosttyDir())).toEqual([]);
-    });
+    // chmod 000 does not make a file unreadable on Windows.
+    it.skipIf(windows)(
+      'puts the first file back when writing the second fails',
+      async () => {
+        const { s, a, b } = await twoFiles((argv) => {
+          // The second file becomes unreadable, so its backup fails.
+          if (isLegacyCheck(argv)) chmodSync(legacy(), 0o000);
+        });
+        const error = await s
+          .writeMany([
+            {
+              id: 'ghostty',
+              content: 'font-size = 12\n',
+              baseMtimeMs: a.mtimeMs,
+            },
+            {
+              id: 'ghostty-legacy',
+              content: 'theme = new\n',
+              baseMtimeMs: b.mtimeMs,
+            },
+          ])
+          .then(
+            () => null,
+            (e: unknown) => e as Error,
+          );
+        await chmod(legacy(), 0o644);
+        expect(error?.message).toMatch(/config\.ghostty was put back/);
+        expect(await readFile(main(), 'utf8')).toBe('font-size = 10\n');
+        expect(await readFile(legacy(), 'utf8')).toBe('theme = old\n');
+        expect(await tmpLeftovers(ghosttyDir())).toEqual([]);
+      },
+    );
   });
 });

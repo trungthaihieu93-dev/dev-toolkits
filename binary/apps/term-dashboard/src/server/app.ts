@@ -8,9 +8,11 @@ import { backupRoutes } from './routes/backups';
 import { ghosttyRoutes } from './routes/ghostty';
 import { gsettingsRoutes } from './routes/gsettings';
 import { inventoryRoutes } from './routes/inventory';
+import { powershellRoutes } from './routes/powershell';
 import { ptyRoutes } from './routes/pty';
 import { settingsRoutes } from './routes/settings';
 import { shellRoutes } from './routes/shells';
+import { windowsTerminalRoutes } from './routes/windows-terminal';
 import type { Services } from './services';
 import { CHALLENGE_PATTERN, type SessionStore } from './session';
 import { createStaticHandler } from './static';
@@ -48,6 +50,8 @@ export interface AppDeps {
 export const FILE_CONTENT_ROUTES: readonly RegExp[] = [
   /^\/api\/shells\/[^/]+\/(config|raw)\/(preview|save)$/,
   /^\/api\/ghostty\/(preview|save)$/,
+  /^\/api\/powershell\/(config|raw)\/(preview|save)$/,
+  /^\/api\/windows-terminal\/[^/]+\/(preview|save)$/,
 ];
 
 function limitBodies(fileContentRoutes: readonly RegExp[]): MiddlewareHandler {
@@ -155,6 +159,8 @@ export function createApp(deps: AppDeps): Hono {
     gsettingsRoutes(app, s.gsettings);
     ghosttyRoutes(app, s.ghostty);
     shellRoutes(app, s.shells);
+    powershellRoutes(app, s.powershell);
+    windowsTerminalRoutes(app, s.windowsTerminal);
     backupRoutes(app, s);
     activityRoutes(app, s.bus);
     ptyRoutes(app, s.pty);
