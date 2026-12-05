@@ -86,7 +86,19 @@ describe('addRcBlock', () => {
     );
   });
 
+  it('create only swaps the skip of missing files for touch', () => {
+    const plain = addRcBlock('nvm', 'x', 'NVM_DIR');
+    expect(addRcBlock('nvm', 'x', 'NVM_DIR', {})).toBe(plain);
+    expect(addRcBlock('nvm', 'x', 'NVM_DIR', { create: false })).toBe(plain);
+    expect(addRcBlock('nvm', 'x', 'NVM_DIR', { create: true })).toBe(
+      plain.replace('  [ -f "$f" ] || continue', '  [ -f "$f" ] || touch "$f"'),
+    );
+  });
+
   it('rejects names that are not simple identifiers', () => {
+    expect(() => addRcBlock('a b', 'x', undefined, { create: true })).toThrow(
+      /invalid snippet name/,
+    );
     expect(() => addRcBlock('a b', 'x')).toThrow(/invalid snippet name/);
     expect(() => addRcBlock('../x', 'x')).toThrow(/invalid snippet name/);
   });
@@ -105,6 +117,18 @@ describe('addRcBlock', () => {
       });
       expect(res.status, res.stderr).toBe(0);
     };
+
+    it('with create, makes missing rc files and still appends once', () => {
+      writeFileSync(join(home, '.bashrc'), 'existing\n');
+      run(addRcBlock('nvm', 'line1', 'NVM_DIR', { create: true }));
+      run(addRcBlock('nvm', 'line1', 'NVM_DIR', { create: true }));
+      expect(readFileSync(join(home, '.zshrc'), 'utf8')).toBe(
+        '\n# >>> nvm >>>\nline1\n# <<< nvm <<<\n',
+      );
+      expect(readFileSync(join(home, '.bashrc'), 'utf8')).toBe(
+        'existing\n\n# >>> nvm >>>\nline1\n# <<< nvm <<<\n',
+      );
+    });
 
     it('appends once to existing files, skips missing and matching ones', () => {
       writeFileSync(join(home, '.bashrc'), 'existing\n');
@@ -153,12 +177,14 @@ describe.skipIf(!hasBash)('bash -n on every builder output', () => {
     aptInstall: aptInstall(['gcc', "odd'name"]),
     addRcBlock: addRcBlock('pyenv', 'export A="$HOME"\neval "$(pyenv init -)"'),
     addRcBlockSkip: addRcBlock('jenv', "it's", 'jenv (init|enable)'),
+    addRcBlockCreate: addRcBlock('nvm', 'x', undefined, { create: true }),
     writeProfile: writeProfile(
       'flutter',
       'export PATH="/opt/flutter/bin:$PATH"\n# it\'s fine',
     ),
     rootScript: rootScript(aptInstall(['make'])),
     userScript: userScript(addRcBlock('x', 'y')),
+    userScriptMacos: userScript(addRcBlock('x', 'y'), 'macos'),
   };
 
   it.each(Object.entries(samples))('%s parses', (_name, script) => {

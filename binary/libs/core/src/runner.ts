@@ -33,9 +33,24 @@ export function rootScript(script: string): string {
   return `export DEBIAN_FRONTEND=noninteractive; set -e; ${script}`;
 }
 
-/** User scripts: same wrapping as user_sh in install-toolchains.sh. */
-export function userScript(script: string): string {
-  return `cd "$HOME"; ${USER_ENV} set -e; ${script}`;
+/**
+ * macOS: put Homebrew on PATH (Apple Silicon or Intel prefix, whichever
+ * exists), so steps after the Homebrew bootstrap find brew in the same run.
+ * Does nothing while Homebrew is missing.
+ */
+export const BREW_SHELLENV =
+  'for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do if [ -x "$b" ]; then eval "$("$b" shellenv)"; break; fi; done;';
+
+/**
+ * User scripts: same wrapping as user_sh in install-toolchains.sh. On macOS
+ * Homebrew's shellenv is loaded first, so the USER_ENV directories still win.
+ */
+export function userScript(
+  script: string,
+  os: Exclude<Os, 'windows'> = 'linux',
+): string {
+  const brew = os === 'macos' ? `${BREW_SHELLENV} ` : '';
+  return `cd "$HOME"; ${brew}${USER_ENV} set -e; ${script}`;
 }
 
 /** Minimal child-process surface the runners need; node's spawn satisfies it. */
@@ -174,7 +189,7 @@ export class PosixRunner implements Runner {
   }
 
   asUser(script: string, label: string): Promise<void> {
-    const wrapped = userScript(script);
+    const wrapped = userScript(script, this.os);
     if (!this.ctx.isRoot) return this.exec('bash', ['-lc', wrapped], label);
     const { user, home } = this.ctx;
     const env = [
