@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "macOS Homebrew installers"
-status: pending
+status: completed
 priority: P1
 effort: "12h"
 dependencies: [3]
@@ -47,3 +47,9 @@ These amendments come from `reports/red-team-review.md`. Where they conflict wit
 - **Homebrew bootstrap.** The official installer needs the user's sudo and an interactive TTY unless `NONINTERACTIVE=1` is set. Run it as the user, never as root, with stdio inherited. In non-TTY runs, fail with the manual command.
 - **brew on PATH within the run.** The macOS `userScript` prelude adds `for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ -x "$b" ] && eval "$("$b" shellenv)" && break; done`, so steps after the bootstrap find brew. The prefix is never computed before brew exists.
 - **Profile files.** Write to `~/.zprofile` (created if it is missing). For bash, append to `~/.bash_profile` only if it already exists, otherwise to `~/.profile`. Never create `~/.bash_profile`, because that stops bash reading `~/.profile`.
+
+## Implementation notes
+- Done by a delegated agent in an isolated worktree and merged (`3987be2`). Its probe of the Homebrew API is in `reports/macos-package-probe.md`.
+- Choices that differ from the plan text: Java uses the `openjdk@N` formulae (they install as the user, with one root step that links them into /Library/Java/JavaVirtualMachines) rather than the Temurin casks (`.pkg` installers that call sudo). The Docker cask is now `docker-desktop`. Flutter goes to `~/development/flutter` and the Android SDK to `~/Library/Android/sdk` (user-owned, no root). valgrind is dropped on macOS (not supported), and gdb is installed on Intel only.
+- `PosixRunner` prepends Homebrew's shellenv to macOS user scripts; `addRcBlock(..., { create: true })` creates missing rc files (macOS only). Linux output stays byte-identical.
+- Not yet run on a Mac: the formula and cask names, the JDK paths and `/usr/libexec/java_home -v 17+` are confirmed only by the phase 9 macOS smoke and probe jobs.

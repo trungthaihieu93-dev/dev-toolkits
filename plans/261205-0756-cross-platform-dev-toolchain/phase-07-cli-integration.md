@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "CLI integration"
-status: pending
+status: completed
 priority: P1
 effort: "8h"
 dependencies: [4, 5, 6]
@@ -42,3 +42,9 @@ These amendments come from `reports/red-team-review.md`. Where they conflict wit
 
 - **list --json is never filtered.** It always lists every toolchain and choice, with `platforms`, so the docs generator (phase 10) sees the full catalog from any host. Only the interactive menu, text `list` and validation filter by platform.
 - **Linux-only specs** (`bash -n`, `/proc`, `getent`) are gated with `describe.runIf(process.platform === 'linux')`, and macOS/Windows-only specs are gated the same way. PowerShell parse checks run wherever `pwsh`/`powershell.exe` exists.
+
+## Implementation notes
+- Commands use a platform view of the catalog (`platformCatalog(os)`: toolchains with an installer for the OS, options filtered by `optionsFor`), so prompts, selection and the review needed no per-OS code. `parseRunConfig(..., os)` turns toolchains and options of other platforms into usage errors (exit 2).
+- The Windows elevation check runs right after the review: a non-elevated run that contains nvm-bun, cpp or docker exits 2 before any step; a dry run warns and continues.
+- `prepareSystem` dispatches per OS (prepareLinux, prepareMacos, prepareWindows). The review line is unchanged, so the Linux dry-run stays byte-identical to master (verified in WSL against a fresh master build).
+- Verified on Windows: a full `--all --defaults -y --dry-run` prints PowerShell for all 12 Windows toolchains, and the e2e suite (bundle) passes.
