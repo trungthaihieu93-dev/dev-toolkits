@@ -112,6 +112,10 @@ describe.skipIf(!ready)('PTY over a real WebSocket', () => {
     emit?.('SIGINT');
     expect(await done).toBe(130);
     await until(() => pgrepSession(sid) === 1, 4000, 'session gone');
-    expect(client.ws.readyState).not.toBe(WebSocket.OPEN);
+    await until(
+      () => client.ws.readyState !== WebSocket.OPEN,
+      4000,
+      'socket closed',
+    );
   });
 });

@@ -460,7 +460,9 @@ describe('sourcing hostile values in a temp HOME', () => {
     const names = HOSTILE.map((_, i) => i);
     const script = [
       'source "$HOME/.bashrc"',
-      ...names.map((i) => `printf '%s\\0' "\${BASH_ALIASES[h${i}]}"`),
+      // `alias NAME` prints a reusable quoted definition; BASH_ALIASES needs
+      // bash 4, and macOS ships bash 3.2.
+      ...names.map((i) => `q=$(alias h${i}); eval "printf '%s\\\\0' \${q#*=}"`),
       ...names.map((i) => `printf '%s\\0' "$H${i}"`),
     ].join('\n');
     expectExact(

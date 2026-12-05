@@ -1,4 +1,4 @@
-import { arch, profileHookFiles, writeProfile } from '@dev-toolchain/core';
+import { knownArch, profileHookFiles, writeProfile } from '@dev-toolchain/core';
 import { installGithubBinary, latestRelease } from '../../github-release';
 import { choiceList, choiceString } from '../../options';
 import type { InstallContext, Installer } from '../../types';
@@ -47,7 +47,7 @@ async function golangciLintScript(ic: InstallContext): Promise<string> {
     },
   );
   const version = tag.replace(/^v/, '');
-  const name = `golangci-lint-${version}-linux-${arch()}`;
+  const name = `golangci-lint-${version}-linux-${knownArch(ic.platform)}`;
   const base = `https://github.com/golangci/golangci-lint/releases/download/${tag}`;
   return [
     installGithubBinary({

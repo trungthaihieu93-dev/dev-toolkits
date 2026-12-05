@@ -17,11 +17,12 @@ import type { Choices } from '../../types';
 import { CMDLINE_TOOLS_FALLBACK, LICENSE_ERROR, androidLinux } from './android';
 import { android } from '../../toolchains/android';
 
+// The Linux scripts use mapfile: bash 4 or newer (macOS ships bash 3.2).
 const hasBash =
   process.platform !== 'win32' &&
   (() => {
     try {
-      execFileSync('bash', ['-c', 'true']);
+      execFileSync('bash', ['-c', '[ "${BASH_VERSINFO[0]}" -ge 4 ]']);
       return true;
     } catch {
       return false;

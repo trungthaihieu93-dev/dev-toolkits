@@ -219,7 +219,7 @@ describe.runIf(hasPowerShell)('PipeSession with Windows PowerShell', () => {
     try {
       const firstPid = await s.ready;
       s.write('Write-Output "v=$env:TD_PIPE_VALUE"\r');
-      await until(() => out.includes("v=it's $(Get-Date)"), 20_000, 'value');
+      await until(() => out.includes("v=it's $(Get-Date)"), 60_000, 'value');
       // CRLF only: xterm needs no lone LF.
       expect(out.replace(/\r\n/g, '')).not.toContain('\n');
       s.write('Start-Sleep -Seconds 300\r');
@@ -227,14 +227,14 @@ describe.runIf(hasPowerShell)('PipeSession with Windows PowerShell', () => {
       s.write('\x03');
       await until(
         () => out.includes('PowerShell restarted'),
-        20_000,
+        60_000,
         'restart',
       );
-      await until(() => s.pid !== firstPid, 20_000, 'new pid');
+      await until(() => s.pid !== firstPid, 60_000, 'new pid');
       s.write('Write-Output after-restart\r');
       await until(
         () => out.includes('after-restart\r\n'),
-        20_000,
+        60_000,
         'after restart',
       );
     } finally {

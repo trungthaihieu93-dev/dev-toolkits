@@ -63,7 +63,8 @@ describe('dev-toolchain bundle', () => {
         '-y',
       );
       expect(status, stderr).toBe(0);
-      expect(stdout).toMatch(/^\[root\] /m);
+      // Go has root steps on Linux; on macOS Homebrew runs as the user.
+      expect(stdout).toMatch(/^\[(root|user)\] go: /m);
       expect(stdout).toContain('Dry run: printing the scripts');
     },
   );

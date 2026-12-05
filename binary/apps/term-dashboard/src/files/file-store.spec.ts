@@ -4,11 +4,13 @@ import {
   mkdir,
   readdir,
   readFile,
+  realpath,
   stat,
   symlink,
   utimes,
   writeFile,
 } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import { chmodSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FileId } from '@dev-toolchain/term-config';
@@ -29,7 +31,11 @@ import { previewWrite } from './preview';
 const windows = process.platform === 'win32';
 const hasBash = await haveBinaries('bash');
 // On Windows, sh is Git's bash in POSIX mode, which accepts bash syntax.
-const hasDash = !windows && (await haveBinaries('sh', 'bash'));
+// A strict POSIX sh (dash) that rejects bash arrays; macOS sh is bash and accepts them.
+const hasDash =
+  !windows &&
+  (await haveBinaries('sh', 'bash')) &&
+  spawnSync('sh', ['-n', '-c', 'a=(1 2)']).status !== 0;
 
 let sbx: Sandbox;
 let store: FileStore;
@@ -137,7 +143,8 @@ describe('FileStore', () => {
       await writeFile(real, 'echo one\n');
       await symlink(real, bashrc());
       const snap = await store.read('bashrc');
-      expect(snap.realPath).toBe(real);
+      // realpath: macOS's temp folder is behind the /var -> /private/var link.
+      expect(snap.realPath).toBe(await realpath(real));
       await store.write('bashrc', 'echo two\n', { baseMtimeMs: snap.mtimeMs });
       expect(await readFile(real, 'utf8')).toBe('echo two\n');
       expect((await lstat(bashrc())).isSymbolicLink()).toBe(true);

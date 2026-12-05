@@ -1,4 +1,10 @@
-import { aptInstall, arch, osRelease, shQuote } from '@dev-toolchain/core';
+import {
+  aptInstall,
+  knownArch,
+  osRelease,
+  shQuote,
+  type Platform,
+} from '@dev-toolchain/core';
 import { installGithubBinary, latestRelease } from '../../github-release';
 import { choiceBool, choiceList } from '../../options';
 import type { InstallContext, Installer } from '../../types';
@@ -8,7 +14,7 @@ import { linuxInstall, requireLinuxPm } from './packages';
 /** System probes docker.install reads; tests replace them (e.g. with vi.spyOn). */
 export const dockerDeps = {
   osRelease: (): Record<string, string> => osRelease(),
-  arch: (): 'amd64' | 'arm64' => arch(),
+  arch: (platform: Platform): 'amd64' | 'arm64' => knownArch(platform),
 };
 
 export interface DockerRepoTarget {
@@ -225,7 +231,7 @@ export const dockerLinux: Installer = {
     await ic.runner.asRoot(engine(systemd), 'docker: engine');
 
     if (addons.length === 0) return;
-    const cpu = dockerDeps.arch();
+    const cpu = dockerDeps.arch(ic.platform);
     for (const name of addons) {
       await tryAddon(ic, `docker add-on ${name}`, () =>
         installAddon(ic, name, cpu),

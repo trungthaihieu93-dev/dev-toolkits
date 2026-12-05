@@ -60,7 +60,9 @@ describe.runIf(process.platform === 'darwin')('PtySession on macOS', () => {
       onExit: () => undefined,
     });
     try {
-      const shell = await s.ready;
+      const shell = await s.ready.catch((error: Error) => {
+        throw new Error(`${error.message}; script printed: ${out}`);
+      });
       await s.resize(101, 33);
       s.write('stty size\n');
       await until(() => out.includes('33 101'), 5000, 'stty size');

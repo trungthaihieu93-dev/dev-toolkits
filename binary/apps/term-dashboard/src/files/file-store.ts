@@ -210,14 +210,6 @@ async function statOrNull(path: string): Promise<Stats | null> {
   }
 }
 
-async function realpathOr(path: string): Promise<string> {
-  try {
-    return await realpath(path);
-  } catch {
-    return path;
-  }
-}
-
 /**
  * The real path a missing file would have: its nearest existing ancestor
  * resolved (symlinks, and on Windows 8.3 short names such as `TONYTH~1`),
@@ -779,7 +771,9 @@ export class FileStore {
     if (!isFileId(id)) throw badRequest('unknown file id');
     const path = this.pathOf(id);
     const roots = this.rootsOf(id);
-    const realRoots = await Promise.all(roots.map(realpathOr));
+    // A root may not exist yet (no AppData\Local folder): resolve its nearest
+    // existing ancestor, as for the file, so both sides use the same links.
+    const realRoots = await Promise.all(roots.map(realpathOfMissing));
 
     let realPath: string;
     try {

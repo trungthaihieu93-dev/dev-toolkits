@@ -108,11 +108,18 @@ async function startTd(sbx: Sandbox): Promise<TdProcess> {
     code: number | null;
     signal: NodeJS.Signals | null;
   }>((done) => child.on('exit', (code, signal) => done({ code, signal })));
-  await until(
-    () => /#c=/.test(out) || child.exitCode !== null,
-    20_000,
-    'td launch URL',
-  );
+  // A cold Windows runner can take tens of seconds for td's first start.
+  try {
+    await until(
+      () => /#c=/.test(out) || child.exitCode !== null,
+      60_000,
+      'td launch URL',
+    );
+  } catch (error) {
+    child.kill('SIGKILL');
+    await exited;
+    throw new Error(`${(error as Error).message}:\n${out}\n${err}`);
+  }
   const m =
     /listening on http:\/\/127\.0\.0\.1:(\d+)\nOpen: (http:\/\/127\.0\.0\.1:\d+)\/#c=([A-Za-z0-9_-]+)/.exec(
       out,
