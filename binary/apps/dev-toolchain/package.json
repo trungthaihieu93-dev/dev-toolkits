@@ -1,7 +1,6 @@
 {
   "name": "dev-toolchain",
-  "version": "0.1.1",
-  "private": true,
+  "version": "0.2.0",
   "description": "Interactive installer for developer toolchains on Linux (apt, dnf, pacman), macOS (Homebrew) and Windows (winget).",
   "type": "module",
   "bin": {

@@ -279,12 +279,11 @@ version is not on npm yet, it publishes the tarball those jobs tested
 re-running is safe.
 
 `dev-toolchain` is a new npm name (it replaces `linux-toolchain`), so every
-version counts as "not on npm". Until its first release the package is
-`"private": true` and the release job skips it. The first publish is a
-maintainer action: remove `private` (and bump the version) in a pull request,
-merge it, let the job publish with `NPM_TOKEN`, then configure the npm
-trusted publisher and run `npm deprecate linux-toolchain "renamed to
-dev-toolchain"`. `probe-packages.yml` (manual) checks every Homebrew and
+version counts as "not on npm"; the release job skips any version whose
+package is `"private": true`. The first release, 0.2.0, publishes with
+`NPM_TOKEN` (trusted publishing cannot be configured before the package
+exists). After it is on npm, configure the npm trusted publisher and run
+`npm deprecate linux-toolchain "renamed to dev-toolchain"`. `probe-packages.yml` (manual) checks every Homebrew and
 winget id the installers use; run it before a release.
 
 td (`dev-term-dashboard`) is `"private": true` and is not part of the
