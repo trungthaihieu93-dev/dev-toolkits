@@ -15,18 +15,22 @@ export interface Choice {
   platforms?: Os[];
 }
 
-export interface SelectOption {
+/** Fields every option kind shares. */
+interface OptionBase {
   key: string;
-  kind: 'select';
   label: string;
+  /** Platforms offering this option; absent = every platform of its toolchain. */
+  platforms?: Os[];
+}
+
+export interface SelectOption extends OptionBase {
+  kind: 'select';
   choices: Choice[];
   default: string;
 }
 
-export interface MultiOption {
-  key: string;
+export interface MultiOption extends OptionBase {
   kind: 'multi';
-  label: string;
   choices: Choice[];
   /** Pre-checked values; for `addons` these are the recommended add-ons. */
   default: string[];
@@ -34,10 +38,8 @@ export interface MultiOption {
   min?: number;
 }
 
-export interface ConfirmOption {
-  key: string;
+export interface ConfirmOption extends OptionBase {
   kind: 'confirm';
-  label: string;
   default: boolean;
 }
 

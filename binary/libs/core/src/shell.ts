@@ -44,14 +44,30 @@ export function profilePath(name: string): string {
  * Always exits 0. Runs as root.
  */
 export function aptInstall(pkgs: readonly string[]): string {
-  if (pkgs.length === 0)
-    throw new Error('aptInstall needs at least one package');
+  return fallbackInstall(
+    'apt-get install -y --no-install-recommends',
+    pkgs,
+    'aptInstall',
+  );
+}
+
+/**
+ * `<command> <pkgs>` with the same bulk-then-per-package fallback as
+ * aptInstall; `command` is trusted text (the package manager invocation),
+ * every package name is quoted. Always exits 0.
+ */
+export function fallbackInstall(
+  command: string,
+  pkgs: readonly string[],
+  who = 'fallbackInstall',
+): string {
+  if (pkgs.length === 0) throw new Error(`${who} needs at least one package`);
   const quoted = pkgs.map(shQuote).join(' ');
   return [
-    `if ! apt-get install -y --no-install-recommends ${quoted}; then`,
+    `if ! ${command} ${quoted}; then`,
     `  ${warnLine(shQuote('bulk install failed, retrying package by package'))}`,
     `  for p in ${quoted}; do`,
-    `    apt-get install -y --no-install-recommends "$p" || ${warnLine('"skipped: $p"')}`,
+    `    ${command} "$p" || ${warnLine('"skipped: $p"')}`,
     '  done',
     'fi',
   ].join('\n');

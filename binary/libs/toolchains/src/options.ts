@@ -108,34 +108,40 @@ export function parseOpts(
   return result;
 }
 
-/** True when `choice` is offered on `os` (always, without an os). */
-export function choiceAvailable(choice: Choice, os?: Os): boolean {
-  return !os || !choice.platforms || choice.platforms.includes(os);
+/** True when a choice or option is offered on `os` (always, without an os). */
+export function choiceAvailable(
+  item: Pick<Choice, 'platforms'>,
+  os?: Os,
+): boolean {
+  return !os || !item.platforms || item.platforms.includes(os);
 }
 
 /**
- * The toolchain's options as `os` offers them: unavailable choices removed,
+ * The toolchain's options as `os` offers them: options and choices of other
+ * platforms removed,
  * a select default that is unavailable replaced by the first available
  * choice, multi defaults filtered. Without `os`, the options unchanged.
  */
 export function optionsFor(toolchain: ToolchainSpec, os?: Os): Option[] {
   if (!os) return toolchain.options;
-  return toolchain.options.map((option): Option => {
-    if (option.kind === 'confirm') return option;
-    const choices = option.choices.filter((c) => choiceAvailable(c, os));
-    const values = choices.map((c) => c.value);
-    if (option.kind === 'select') {
-      const fallback = values.includes(option.default)
-        ? option.default
-        : (values[0] ?? option.default);
-      return { ...option, choices, default: fallback };
-    }
-    return {
-      ...option,
-      choices,
-      default: option.default.filter((d) => values.includes(d)),
-    };
-  });
+  return toolchain.options
+    .filter((option) => choiceAvailable(option, os))
+    .map((option): Option => {
+      if (option.kind === 'confirm') return option;
+      const choices = option.choices.filter((c) => choiceAvailable(c, os));
+      const values = choices.map((c) => c.value);
+      if (option.kind === 'select') {
+        const fallback = values.includes(option.default)
+          ? option.default
+          : (values[0] ?? option.default);
+        return { ...option, choices, default: fallback };
+      }
+      return {
+        ...option,
+        choices,
+        default: option.default.filter((d) => values.includes(d)),
+      };
+    });
 }
 
 /** Default choices of a toolchain on `os` (fresh copies, safe to mutate). */

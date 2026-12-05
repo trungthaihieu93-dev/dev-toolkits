@@ -44,7 +44,12 @@ export const java: ToolchainSpec = {
       choices: [
         { value: 'maven', label: 'Maven', hint: 'apt' },
         { value: 'gradle', label: 'Gradle', hint: 'latest zip -> /opt/gradle' },
-        { value: 'jenv', label: 'jenv', hint: 'selects the jenv component' },
+        {
+          value: 'jenv',
+          label: 'jenv',
+          hint: 'selects the jenv component',
+          platforms: ['linux', 'macos'],
+        },
       ],
       default: ['maven', 'gradle'],
     },

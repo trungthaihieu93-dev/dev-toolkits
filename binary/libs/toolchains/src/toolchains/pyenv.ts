@@ -29,7 +29,11 @@ export const pyenv: ToolchainSpec = {
       kind: 'multi',
       label: 'Add-ons',
       choices: [
-        { value: 'pyenv-virtualenv', label: 'pyenv-virtualenv plugin' },
+        {
+          value: 'pyenv-virtualenv',
+          label: 'pyenv-virtualenv plugin',
+          platforms: ['linux', 'macos'],
+        },
       ],
       default: [],
     },

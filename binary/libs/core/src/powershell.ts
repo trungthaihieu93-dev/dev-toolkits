@@ -31,6 +31,7 @@ export function psQuote(value: string): string {
 export const PS_PRELUDE = [
   "$ErrorActionPreference = 'Stop'",
   "$ProgressPreference = 'SilentlyContinue'",
+  '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12',
   '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
   'function Invoke-Native {',
   '  param([Parameter(Mandatory = $true)][string]$Command, [Parameter(ValueFromRemainingArguments = $true)][object[]]$Arguments)',

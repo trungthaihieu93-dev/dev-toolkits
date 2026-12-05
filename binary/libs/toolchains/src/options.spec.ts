@@ -5,9 +5,10 @@ import {
   choiceString,
   defaultsFor,
   mergeChoices,
+  optionsFor,
   parseOpts,
 } from './options';
-import type { Toolchain } from './types';
+import type { Toolchain, ToolchainSpec } from './types';
 
 function tc(id: string): Toolchain {
   const t = getToolchain(id);
@@ -143,5 +144,66 @@ describe('typed accessors', () => {
     expect(() => choiceBool(choices, 's')).toThrow(
       'option s: expected true/false',
     );
+  });
+});
+
+describe('optionsFor / defaultsFor per platform', () => {
+  const spec: ToolchainSpec = {
+    id: 'demo',
+    label: 'Demo',
+    description: 'demo',
+    options: [
+      {
+        key: 'group',
+        kind: 'confirm',
+        label: 'group',
+        default: true,
+        platforms: ['linux'],
+      },
+      {
+        key: 'flavour',
+        kind: 'select',
+        label: 'flavour',
+        choices: [
+          { value: 'gcc', label: 'gcc', platforms: ['linux', 'macos'] },
+          { value: 'clang', label: 'clang' },
+        ],
+        default: 'gcc',
+      },
+      {
+        key: 'addons',
+        kind: 'multi',
+        label: 'addons',
+        choices: [
+          { value: 'jenv', label: 'jenv', platforms: ['linux', 'macos'] },
+          { value: 'maven', label: 'maven' },
+        ],
+        default: ['jenv', 'maven'],
+      },
+    ],
+  };
+
+  it('keeps everything without an os', () => {
+    expect(optionsFor(spec)).toBe(spec.options);
+    expect(defaultsFor(spec)).toEqual({
+      group: true,
+      flavour: 'gcc',
+      addons: ['jenv', 'maven'],
+    });
+  });
+
+  it('drops options and choices of other platforms and repairs defaults', () => {
+    expect(defaultsFor(spec, 'linux')).toEqual(defaultsFor(spec));
+    expect(defaultsFor(spec, 'windows')).toEqual({
+      flavour: 'clang',
+      addons: ['maven'],
+    });
+    const win = optionsFor(spec, 'windows');
+    expect(win.map((o) => o.key)).toEqual(['flavour', 'addons']);
+    expect(
+      win
+        .flatMap((o) => (o.kind === 'confirm' ? [] : o.choices))
+        .map((c) => c.value),
+    ).toEqual(['clang', 'maven']);
   });
 });

@@ -15,6 +15,7 @@ export const docker: ToolchainSpec = {
       key: 'group',
       kind: 'confirm',
       label: 'Add the user to the docker group',
+      platforms: ['linux'],
       default: true,
     },
     {

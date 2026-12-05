@@ -18,7 +18,12 @@ export const cpp: ToolchainSpec = {
       kind: 'multi',
       label: 'Compilers',
       choices: [
-        { value: 'gcc', label: 'GCC', hint: 'gcc, g++, gdb' },
+        {
+          value: 'gcc',
+          label: 'GCC',
+          hint: 'gcc, g++, gdb',
+          platforms: ['linux', 'macos'],
+        },
         {
           value: 'clang',
           label: 'Clang/LLVM',
@@ -34,7 +39,7 @@ export const cpp: ToolchainSpec = {
       choices: [
         { value: 'cmake-ninja', label: 'CMake + Ninja' },
         { value: 'meson', label: 'Meson' },
-        { value: 'make', label: 'Make' },
+        { value: 'make', label: 'Make', platforms: ['linux', 'macos'] },
       ],
       default: ['cmake-ninja', 'meson', 'make'],
     },
