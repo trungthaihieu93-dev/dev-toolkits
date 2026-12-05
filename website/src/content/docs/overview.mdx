@@ -1,0 +1,88 @@
+---
+title: dev-toolchain
+description: dev-toolchain, an interactive installer for 13 developer toolchains on Linux, macOS and Windows, with per-toolchain options, add-ons and a dry run.
+sidebar:
+  label: Overview
+---
+
+import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+`dev-toolchain` is an interactive installer for developer toolchains on
+Linux, macOS and Windows. Run it with `npx dev-toolchain` or
+`bunx dev-toolchain`, pick the toolchains you want, choose each one's options
+and add-ons, review the plan, and it installs them one after another with the
+platform's own tools.
+
+It started as a TypeScript port of the repository's `install-toolchains.sh`
+script and keeps its toolchain ids and Linux shell markers, so machines that
+script configured are recognised.
+
+## What it installs
+
+13 toolchains, in this install order:
+
+| Area | Toolchains |
+| --- | --- |
+| JavaScript | [nvm, bun and Node.js](/toolchains/nvm-bun/), [global CLIs installed with bun](/toolchains/bun-tools/) (nx, turbo, expo, ...) |
+| Go, Rust | [Go](/toolchains/go/), [Rust via rustup](/toolchains/rust/) |
+| Python | [Python 3, pip, pipx and uv](/toolchains/python/), [pyenv](/toolchains/pyenv/) |
+| Java | [OpenJDK](/toolchains/java/) with Maven and Gradle, [jenv](/toolchains/jenv/) |
+| Mobile | [Flutter](/toolchains/flutter/), [Android SDK](/toolchains/android/) |
+| Native | [C/C++ compilers, build systems and debuggers](/toolchains/cpp/) |
+| Containers | [Docker](/toolchains/docker/): Engine on Linux, Docker Desktop on macOS and Windows |
+| AI | [Claude Code CLI](/toolchains/claude/) |
+
+Each toolchain has its own options (for example the JDK versions, or the Rust
+release channel) and up to three add-ons. A few options exist on some systems
+only; the [toolchain reference](/toolchains/) shows each toolchain's
+platforms, options and defaults.
+
+## Supported systems
+
+| System | Package manager | Notes |
+| --- | --- | --- |
+| Linux | apt (Debian, Ubuntu and derivatives), dnf (Fedora, RHEL and rebuilds), pacman (Arch and derivatives) | System steps go through `sudo`. On Arch, preparing the system runs one full `pacman -Syu` |
+| macOS | Homebrew (installed for you if missing) | Needs the Xcode Command Line Tools; Homebrew always runs as your user |
+| Windows | winget, PowerShell 5.1 | Installs per user where possible. `cpp`, `docker` and `nvm-bun` need a terminal opened with **Run as administrator**. `jenv` is not available |
+
+You also need **Node.js 22.13 or newer** (for `npx`) or **bun** (for `bunx`).
+The published package is a single bundled file with no runtime dependencies.
+The prerequisites page of your system shows how to install one of them.
+
+## Safety model
+
+- **Dry run.** `--dry-run` executes nothing and never asks for a password or
+  elevation. It prints every script the install would run, each labelled
+  `[root]` (sudo on Linux and macOS, an elevated terminal on Windows) or
+  `[user]`. On Windows the scripts are PowerShell.
+- **Review step.** Before anything runs, the CLI shows a table of the
+  selected toolchains and their choices and asks `Proceed?`. Only `-y` (or a
+  run without a terminal) skips it.
+- **Least privilege.** On Linux and macOS only the steps that need root go
+  through `sudo`, which prompts once. On Windows nothing elevates itself: a run
+  that needs admin rights is refused before anything starts unless the
+  terminal is already elevated. User-level tools install into your home
+  folder. The CLI never reads or stores a password.
+- **Verified downloads.** Release binaries from GitHub, the Gradle
+  distribution and, on Windows, the Go, Temurin, Maven and rustup downloads
+  are checked against their published sha256 or sha512 before they are used.
+- **Isolation.** A failing toolchain is reported and the next one still runs.
+  A failing add-on becomes a warning in the summary.
+
+<Aside type="tip">
+	Start with `npx dev-toolchain --all --defaults --dry-run` to see every
+	script a full install would run on your system, without changing anything.
+	It still asks you to accept the Android SDK licenses and to confirm the
+	review.
+</Aside>
+
+## Next steps
+
+<CardGrid>
+	<LinkCard title="Linux" description="Prerequisites and a first install with apt, dnf or pacman." href="/linux/quick-start/" />
+	<LinkCard title="macOS" description="Prerequisites and a first install with Homebrew." href="/macos/quick-start/" />
+	<LinkCard title="Windows" description="Prerequisites and a first install with winget." href="/windows/quick-start/" />
+	<LinkCard title="Usage" description="The interactive flow, every flag, list and exit codes." href="/usage/" />
+	<LinkCard title="How it works" description="Privileges, shell and PATH changes, add-on warnings and downloads." href="/how-it-works/" />
+	<LinkCard title="Toolchain reference" description="Platforms, options, add-ons and examples for all 13 toolchains." href="/toolchains/" />
+</CardGrid>

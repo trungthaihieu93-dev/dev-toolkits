@@ -6,7 +6,8 @@
 import data from '../data/toolchains.json';
 
 const { toolchains } = data;
-const pageUrl = (id: string) => `/ubuntu/toolchains/${id}/`;
+const pageUrl = (id: string) => `/toolchains/${id}/`;
+const platformName: Record<string, string> = { linux: 'Linux', macos: 'macOS', windows: 'Windows' };
 ---
 
 <div class="toolchain-table not-content" role="region" aria-labelledby="toolchain-table-caption" tabindex="0">
@@ -19,6 +20,7 @@ const pageUrl = (id: string) => `/ubuntu/toolchains/${id}/`;
 				<th scope="col">Id</th>
 				<th scope="col">Toolchain</th>
 				<th scope="col">Installs</th>
+				<th scope="col">Platforms</th>
 				<th scope="col">Requires</th>
 			</tr>
 		</thead>
@@ -33,6 +35,7 @@ const pageUrl = (id: string) => `/ubuntu/toolchains/${id}/`;
 							<a href={pageUrl(t.id)}>{t.label}</a>
 						</td>
 						<td>{t.description}</td>
+						<td>{t.platforms.map((p) => platformName[p] ?? p).join(', ')}</td>
 						<td>
 							{t.requires.length === 0 ? (
 								<span class="none">none</span>

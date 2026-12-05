@@ -1,0 +1,65 @@
+{
+  "name": "dev-toolchain",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/dev-toolchain/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@nx/esbuild:esbuild",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "platform": "node",
+        "outputPath": "dist/apps/dev-toolchain",
+        "format": ["esm"],
+        "bundle": true,
+        "thirdParty": true,
+        "generatePackageJson": false,
+        "main": "apps/dev-toolchain/src/main.ts",
+        "tsConfig": "apps/dev-toolchain/tsconfig.app.json",
+        "assets": [
+          {
+            "input": "apps/dev-toolchain",
+            "glob": "package.json",
+            "output": "."
+          },
+          {
+            "input": "apps/dev-toolchain",
+            "glob": "README.md",
+            "output": "."
+          },
+          {
+            "input": "apps/dev-toolchain",
+            "glob": "LICENSE",
+            "output": "."
+          }
+        ],
+        "esbuildOptions": {
+          "target": "node22",
+          "sourcemap": false,
+          "outExtension": {
+            ".js": ".js"
+          },
+          "banner": {
+            "js": "#!/usr/bin/env node\nimport { createRequire as __ltCreateRequire } from 'node:module';\nconst require = __ltCreateRequire(import.meta.url);"
+          }
+        }
+      },
+      "configurations": {
+        "development": {},
+        "production": {
+          "minify": true
+        }
+      }
+    },
+    "e2e": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "command": "vitest run --config apps/dev-toolchain/vitest.e2e.config.mts",
+        "cwd": "{workspaceRoot}"
+      }
+    }
+  }
+}

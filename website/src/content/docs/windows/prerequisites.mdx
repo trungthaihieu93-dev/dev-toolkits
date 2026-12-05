@@ -1,0 +1,82 @@
+---
+title: Windows prerequisites
+description: Install winget and Node.js 22.13 or newer (or bun) before running dev-toolchain on Windows 10 or 11.
+sidebar:
+  label: Prerequisites
+---
+
+import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
+
+`dev-toolchain` runs on Windows 10 (1809 or newer) and Windows 11, on x64
+and Arm64, in Windows PowerShell 5.1 or PowerShell 7. The install steps are
+PowerShell scripts run with `powershell.exe`.
+
+| You need | Why |
+| --- | --- |
+| **winget** (App Installer) | Installs Git, Python, nvm-windows, LLVM, CMake, Docker Desktop and other packages |
+| **Node.js 22.13 or newer** (for `npx`) **or bun** (for `bunx`) | Runs the CLI |
+| An administrator account, only for `cpp`, `docker` and `nvm-bun` | Their installers are machine-wide; see [Elevation](#elevation) |
+
+Check what you have:
+
+```powershell title="PowerShell"
+winget --version
+node --version   # v22.13.0 or newer
+bun --version
+```
+
+winget ships with current Windows 10 and 11. If it is missing, install
+**App Installer** from the Microsoft Store.
+
+## Install Node.js or bun
+
+<Tabs syncKey="runner">
+<TabItem label="Node.js">
+
+```powershell title="PowerShell"
+winget install --id OpenJS.NodeJS.LTS --exact
+```
+
+Open a new terminal afterwards so `node` and `npx` are on PATH.
+
+</TabItem>
+<TabItem label="bun">
+
+```powershell title="PowerShell"
+powershell -c "irm bun.sh/install.ps1 | iex"
+```
+
+Open a new terminal afterwards so `bun` is on PATH.
+
+</TabItem>
+</Tabs>
+
+## Elevation
+
+There is no `sudo` on Windows, and `dev-toolchain` never elevates itself.
+Most toolchains install per user without admin rights: Go, Java (Temurin),
+Maven, Gradle and rustup are unpacked under `%LOCALAPPDATA%\Programs`, and
+Python and Git use winget's user scope.
+
+Three toolchains need machine-wide installs:
+
+- `cpp` (LLVM, CMake, meson and the cppcheck add-on),
+- `docker` (Docker Desktop, which also needs WSL 2),
+- `nvm-bun` (`nvm use` creates a link under the Node.js folder).
+
+Run them from a terminal opened with **Run as administrator**. Started from a
+normal terminal, a run that includes one of them stops before installing
+anything and names them; `--dry-run` only warns. Use the administrator
+terminal of your own account: when it runs as a different user than the one
+signed in, `dev-toolchain` refuses, because the tools would land in the wrong
+profile.
+
+<Aside type="caution" title="Visual Studio Build Tools">
+	Rust and clang link with the MSVC linker. `dev-toolchain` does not install
+	Visual Studio: when it is missing, the `rust` step warns, and the `cpp`
+	step prints the winget command for the Build Tools with the C++ workload.
+</Aside>
+
+## Next
+
+Continue with the [Windows quick start](/windows/quick-start/).

@@ -1,0 +1,24 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "rootDir": ".",
+    "sourceMap": true,
+    "declaration": false,
+    "moduleResolution": "bundler",
+    "importHelpers": true,
+    "target": "es2022",
+    "module": "esnext",
+    "lib": ["es2022"],
+    "skipLibCheck": true,
+    "skipDefaultLibCheck": true,
+    "strict": false,
+    "paths": {
+      "@dev-toolchain/core": ["./libs/core/src/index.ts"],
+      "@dev-toolchain/core/shell": ["./libs/core/src/shell.ts"],
+      "@dev-toolchain/term-config": ["./libs/term-config/src/index.ts"],
+      "@dev-toolchain/toolchains": ["./libs/toolchains/src/index.ts"]
+    },
+    "resolveJsonModule": true
+  },
+  "exclude": ["node_modules", "tmp"]
+}

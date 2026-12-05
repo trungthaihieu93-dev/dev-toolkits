@@ -1,0 +1,73 @@
+---
+title: Windows quick start
+description: Preview what dev-toolchain would do on Windows with --dry-run, then run your first install with winget and PowerShell.
+sidebar:
+  label: Quick start
+---
+
+import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
+
+<Steps>
+
+1. **Check the requirements**: winget and Node.js 22.13 or newer (or bun).
+   See [Windows prerequisites](/windows/prerequisites/).
+
+2. **Preview first.** `--dry-run` runs nothing. It prints the PowerShell
+   script of each step, labelled `[user]`, or `[root]` for a step that needs
+   an elevated terminal.
+
+   <Tabs syncKey="runner">
+   <TabItem label="npx">
+   ```powershell title="PowerShell"
+   npx dev-toolchain --all --defaults --dry-run
+   ```
+   </TabItem>
+   <TabItem label="bunx">
+   ```powershell title="PowerShell"
+   bunx dev-toolchain --all --defaults --dry-run
+   ```
+   </TabItem>
+   </Tabs>
+
+   `--all` selects the 12 toolchains Windows offers (`jenv` has no Windows
+   port). The dry run warns that `nvm-bun`, `cpp` and `docker` need an
+   elevated terminal.
+
+3. **Install the per-user toolchains** from a normal terminal, for example:
+
+   ```powershell title="PowerShell (installs)"
+   npx dev-toolchain --only go,rust,python,java --defaults
+   ```
+
+   The first steps check winget and install Git in user scope.
+
+4. **Install the others from an elevated terminal.** Open PowerShell with
+   **Run as administrator** and run `npx dev-toolchain` there for `cpp`,
+   `docker` or `nvm-bun`.
+
+5. **Open a new terminal.** PATH and variables such as `JAVA_HOME` and
+   `ANDROID_HOME` are stored in your user environment; new terminals pick
+   them up.
+
+</Steps>
+
+## Where things go
+
+| Toolchain | Location |
+| --- | --- |
+| Go | `%LOCALAPPDATA%\Programs\Go` (zip from go.dev, sha256-checked), plus `%USERPROFILE%\go\bin` on PATH |
+| Java | `%LOCALAPPDATA%\Programs\Temurin\jdk-N` (Adoptium zip, sha256-checked); Maven and Gradle under `%LOCALAPPDATA%\Programs` |
+| Python | python.org Python 3.14, winget user scope; uv and pipx per user |
+| Rust | rustup in `%USERPROFILE%\.cargo` (rustup-init.exe, sha256-checked) |
+| Flutter | `%SystemDrive%\src\flutter` (a path without spaces, as Flutter needs) |
+| Android SDK | `%LOCALAPPDATA%\Android\Sdk`, with its own Temurin 17 |
+| Single-file tools (golangci-lint, lazydocker, dive, hadolint) | `%LOCALAPPDATA%\Programs\dev-toolchain\bin` |
+
+PATH entries are added to the user PATH without expanding the `%VARIABLES%`
+already in it.
+
+<Aside type="tip">
+	`npx dev-toolchain list` shows what Windows offers; options and add-ons of
+	other systems (for example the `gcc` compiler or the docker group) are not
+	listed.
+</Aside>

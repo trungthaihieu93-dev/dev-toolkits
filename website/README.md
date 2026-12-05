@@ -2,14 +2,14 @@
 
 Documentation site for this repository, built with [Astro](https://astro.build)
 and [Starlight](https://starlight.astro.build). It is a standalone bun project,
-not part of the Nx workspace in `ubuntu/`.
+not part of the Nx workspace in `binary/`.
 
 ## Develop
 
 Run from `website/` with [bun](https://bun.sh) (version pinned in `package.json`):
 
 ```sh
-bun install --frozen-lockfile     # also run it in ../ubuntu (the generator needs it)
+bun install --frozen-lockfile     # also run it in ../binary (the generator needs it)
 bun run gen        # regenerate the toolchain reference (runs before dev/check/build)
 bun test           # generator tests
 bun run dev        # dev server on http://localhost:4321
@@ -35,8 +35,8 @@ contrast table there: text pairs need at least 4.5:1, non-text UI 3:1.
 ## Generated toolchain reference
 
 `scripts/gen-toolchains.ts` runs the CLI from source
-(`bun ../ubuntu/apps/linux-toolchain/src/main.ts list --json`) and writes
-`src/content/docs/ubuntu/toolchains/<id>.md` and `src/data/toolchains.json`
+(`bun ../binary/apps/dev-toolchain/src/main.ts list --json`) and writes
+`src/content/docs/toolchains/<id>.md` and `src/data/toolchains.json`
 through the pure renderer in `scripts/render-toolchains.ts`. Both outputs are
 gitignored. To change a toolchain page, change the catalog in
-`ubuntu/libs/toolchains`, not the generated file.
+`binary/libs/toolchains`, not the generated file.

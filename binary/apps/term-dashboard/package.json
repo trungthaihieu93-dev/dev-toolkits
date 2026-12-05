@@ -1,0 +1,30 @@
+{
+  "name": "dev-term-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local web dashboard for terminal (Ghostty, Ptyxis, GNOME Terminal, Windows Terminal) and shell (bash, zsh, PowerShell) configuration on Linux, macOS and Windows.",
+  "type": "module",
+  "bin": {
+    "td": "main.js"
+  },
+  "files": [
+    "main.js",
+    "web",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "os": [
+    "linux",
+    "darwin",
+    "win32"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trungthaihieu93-dev/dev-toolkits.git",
+    "directory": "binary/apps/term-dashboard"
+  },
+  "license": "MIT"
+}

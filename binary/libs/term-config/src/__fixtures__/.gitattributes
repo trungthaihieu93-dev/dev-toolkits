@@ -1,0 +1,3 @@
+# Fixtures are captured program output and config files compared byte for
+# byte; keep them LF on every checkout (core.autocrlf on Windows included).
+* text eol=lf

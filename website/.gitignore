@@ -6,8 +6,8 @@ dist/
 # dependencies
 node_modules/
 
-# generated from the linux-toolchain catalog at build time
-src/content/docs/ubuntu/toolchains/*.md
+# generated from the dev-toolchain catalog at build time
+src/content/docs/toolchains/*.md
 src/data/toolchains.json
 
 # logs

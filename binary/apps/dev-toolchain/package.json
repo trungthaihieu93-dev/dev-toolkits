@@ -1,0 +1,27 @@
+{
+  "name": "dev-toolchain",
+  "version": "0.2.0",
+  "description": "Interactive installer for developer toolchains on Linux (apt, dnf, pacman), macOS (Homebrew) and Windows (winget).",
+  "type": "module",
+  "bin": {
+    "dev-toolchain": "main.js"
+  },
+  "files": [
+    "main.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "homepage": "https://linux-toolkits-docs.pages.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trungthaihieu93-dev/dev-toolkits.git",
+    "directory": "binary/apps/dev-toolchain"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT"
+}

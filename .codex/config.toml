@@ -1,7 +1,7 @@
 [mcp_servers.nx-mcp]
 command = "bun"
-# The Nx workspace is ubuntu/, not the repository root.
-args = [ "run", "--cwd", "ubuntu", "nx", "mcp", "." ]
+# The Nx workspace is binary/, not the repository root.
+args = [ "run", "--cwd", "binary", "nx", "mcp", "." ]
 
 [features]
 multi_agent = true

@@ -1,0 +1,63 @@
+---
+title: macOS quick start
+description: Preview what dev-toolchain would do on macOS with --dry-run, then run your first install with Homebrew.
+sidebar:
+  label: Quick start
+---
+
+import { Aside, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
+
+<Steps>
+
+1. **Check the requirements**: the Xcode Command Line Tools and Node.js
+   22.13 or newer (or bun). See [macOS prerequisites](/macos/prerequisites/).
+
+2. **Preview first.** `--dry-run` runs nothing; it prints each step as a
+   `[root]` or `[user]` block followed by its script. Homebrew steps are
+   always `[user]`.
+
+   <Tabs syncKey="runner">
+   <TabItem label="npx">
+   ```sh title="Terminal"
+   npx dev-toolchain --all --defaults --dry-run
+   ```
+   </TabItem>
+   <TabItem label="bunx">
+   ```sh title="Terminal"
+   bunx dev-toolchain --all --defaults --dry-run
+   ```
+   </TabItem>
+   </Tabs>
+
+3. **Run it interactively.** Nothing changes until you confirm the review.
+
+   ```sh title="Terminal (installs)"
+   npx dev-toolchain
+   ```
+
+   The first steps check the Command Line Tools and install Homebrew when it
+   is missing (the Homebrew installer asks for your password). Without a
+   terminal, pass `-y` so the Homebrew installer runs non-interactively.
+
+4. **Open a new terminal.** PATH and environment changes go into
+   `~/.zprofile` (and `~/.bash_profile` or `~/.profile` for bash) as marked
+   `devtools-<name>` blocks, and shell init such as nvm's goes into
+   `~/.zshrc`. A new terminal picks them up.
+
+</Steps>
+
+## Where things go
+
+| Toolchain | Location |
+| --- | --- |
+| Homebrew formulae (go, python, pyenv, jenv, maven, gradle, llvm, ...) | `/opt/homebrew` (Apple Silicon) or `/usr/local` (Intel) |
+| Java | `openjdk@N` formulae, linked into `/Library/Java/JavaVirtualMachines`; the default JDK is `JAVA_HOME` in your login profile |
+| Flutter | `~/development/flutter` |
+| Android SDK | `~/Library/Android/sdk` |
+| Docker | Docker Desktop (the `docker-desktop` cask); start it once to finish its setup |
+| nvm, bun, rustup, uv, Claude Code | your home folder, as on Linux |
+
+<Aside type="tip">
+	`npx dev-toolchain --only go,python --defaults -y` installs two toolchains
+	without any prompt. See [Usage](/usage/) for every flag.
+</Aside>

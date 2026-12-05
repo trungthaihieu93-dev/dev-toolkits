@@ -4,21 +4,21 @@ on:
   pull_request:
     paths:
       - 'website/**'
-      - 'ubuntu/apps/linux-toolchain/**'
-      - 'ubuntu/libs/**'
-      - 'ubuntu/bun.lock'
-      - 'ubuntu/package.json'
-      - 'ubuntu/tsconfig.base.json'
+      - 'binary/apps/dev-toolchain/**'
+      - 'binary/libs/**'
+      - 'binary/bun.lock'
+      - 'binary/package.json'
+      - 'binary/tsconfig.base.json'
       - '.github/workflows/docs.yml'
   push:
-    branches: [main]
+    branches: [master]
     paths:
       - 'website/**'
-      - 'ubuntu/apps/linux-toolchain/**'
-      - 'ubuntu/libs/**'
-      - 'ubuntu/bun.lock'
-      - 'ubuntu/package.json'
-      - 'ubuntu/tsconfig.base.json'
+      - 'binary/apps/dev-toolchain/**'
+      - 'binary/libs/**'
+      - 'binary/bun.lock'
+      - 'binary/package.json'
+      - 'binary/tsconfig.base.json'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -51,13 +51,13 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
-          key: bun-docs-${{ runner.os }}-${{ hashFiles('ubuntu/bun.lock', 'website/bun.lock') }}
+          key: bun-docs-${{ runner.os }}-${{ hashFiles('binary/bun.lock', 'website/bun.lock') }}
           restore-keys: bun-docs-${{ runner.os }}-
 
       # The toolchain reference is generated from the CLI source, so the
       # workspace dependencies (commander, chalk, ...) must be installed too.
       - name: Install CLI workspace dependencies
-        working-directory: ubuntu
+        working-directory: binary
         run: bun install --frozen-lockfile
 
       - name: Install site dependencies
@@ -132,7 +132,9 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
-          command: pages deploy site --project-name=${{ env.PAGES_PROJECT }} --branch=${{ github.head_ref || github.ref_name }} --commit-dirty=true
+          # The Pages project's production branch is "main"; the repository's default
+          # branch is master, so master deploys to production under that name.
+          command: pages deploy site --project-name=${{ env.PAGES_PROJECT }} --branch=${{ github.ref_name == 'master' && 'main' || (github.head_ref || github.ref_name) }} --commit-dirty=true
 
       - name: Comment preview URL on the PR
         if: env.CF_TOKEN_SET == 'true' && github.event_name == 'pull_request'

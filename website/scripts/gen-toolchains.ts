@@ -1,18 +1,18 @@
 /**
- * Generate the toolchain reference from the linux-toolchain catalog.
+ * Generate the toolchain reference from the dev-toolchain catalog.
  *
  * Runs the CLI from its TypeScript source (`list --json`), validates the
  * output and writes one page per toolchain plus src/data/toolchains.json.
  * Stale generated pages (a toolchain removed from the catalog) are deleted.
- * Needs the ubuntu/ dependencies: `cd ubuntu && bun install --frozen-lockfile`.
+ * Needs the binary/ dependencies: `cd binary && bun install --frozen-lockfile`.
  */
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { CatalogError, DATA_FILE, PAGES_DIR, parseCatalog, renderToolchains } from './render-toolchains';
 
 const websiteDir = resolve(import.meta.dir, '..');
-const ubuntuDir = resolve(websiteDir, '../ubuntu');
-const cliEntry = join(ubuntuDir, 'apps/linux-toolchain/src/main.ts');
+const workspaceDir = resolve(websiteDir, '../binary');
+const cliEntry = join(workspaceDir, 'apps/dev-toolchain/src/main.ts');
 
 function fail(message: string): never {
 	console.error(`gen-toolchains: ${message}`);
@@ -22,14 +22,14 @@ function fail(message: string): never {
 function readCatalog(): unknown {
 	if (!existsSync(cliEntry)) fail(`CLI source not found at ${cliEntry}`);
 	const proc = Bun.spawnSync([process.execPath, cliEntry, 'list', '--json'], {
-		cwd: ubuntuDir,
+		cwd: workspaceDir,
 		stdout: 'pipe',
 		stderr: 'pipe',
 	});
 	if (proc.exitCode !== 0) {
 		fail(
 			`\`list --json\` exited with ${proc.exitCode}. Install the CLI dependencies with ` +
-				`\`cd ubuntu && bun install --frozen-lockfile\`.\n${proc.stderr.toString()}`,
+				`\`cd binary && bun install --frozen-lockfile\`.\n${proc.stderr.toString()}`,
 		);
 	}
 	try {

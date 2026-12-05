@@ -1,0 +1,66 @@
+name: Probe packages
+
+# Checks that every Homebrew formula/cask and winget id the macOS and
+# Windows installers would use still exists. Run it before a release, or
+# when an installer changes. It installs nothing: the ids come from the
+# CLI's own --all dry run on each OS.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: binary
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: binary/package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Dry run every toolchain
+        run: bun apps/dev-toolchain/src/main.ts --all --defaults -y --dry-run > "$RUNNER_TEMP/dry-run.txt"
+
+      - name: Probe Homebrew formulae and casks
+        if: runner.os == 'macOS'
+        run: |
+          formulae=$(grep -oE "brew install '[^']+'( '[^']+')*" "$RUNNER_TEMP/dry-run.txt" | grep -oE "'[^']+'" | tr -d "'" | sort -u)
+          casks=$(grep -oE "brew install --cask '[^']+'( '[^']+')*" "$RUNNER_TEMP/dry-run.txt" | grep -oE "'[^']+'" | tr -d "'" | sort -u)
+          missing=0
+          for f in $formulae; do
+            brew info --formula --json=v2 "$f" >/dev/null 2>&1 && echo "ok formula $f" || { echo "::error::missing formula $f"; missing=1; }
+          done
+          for c in $casks; do
+            brew info --cask --json=v2 "$c" >/dev/null 2>&1 && echo "ok cask $c" || { echo "::error::missing cask $c"; missing=1; }
+          done
+          exit $missing
+
+      - name: Probe winget ids
+        if: runner.os == 'Windows'
+        run: |
+          ids=$(grep -oE "winget install --id '[^']+'" "$RUNNER_TEMP/dry-run.txt" | grep -oE "'[^']+'" | tr -d "'" | sort -u)
+          missing=0
+          for id in $ids; do
+            if winget show --id "$id" --exact --accept-source-agreements --disable-interactivity >/dev/null 2>&1; then
+              echo "ok $id"
+            else
+              echo "::error::missing winget id $id"
+              missing=1
+            fi
+          done
+          exit $missing
