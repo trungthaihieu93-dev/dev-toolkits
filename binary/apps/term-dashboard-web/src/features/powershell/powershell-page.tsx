@@ -10,13 +10,7 @@ import {
   type SaveResult,
 } from '@dev-toolchain/term-config';
 import { RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useInventory } from '../../app/shell-data';
 import { StatePanel } from '../../components/state-panel';
 import { Button } from '../../components/ui/button';
@@ -278,11 +272,12 @@ export function PowerShellPage({ fileId }: { fileId: PowerShellFileId }) {
   const [raw, setRaw] = useState('');
 
   // Keep a draft typed during a reload; reset it when it equals the old view.
-  const base = useRef<PowerShellFileView | null>(null);
-  useEffect(() => {
-    if (!view) return;
-    const prev = base.current;
-    base.current = view;
+  // During render, not in an effect, so no frame pairs the new view with
+  // stale drafts.
+  const [base, setBase] = useState<PowerShellFileView | null>(null);
+  if (view && view !== base) {
+    const prev = base;
+    setBase(view);
     const prevModel = prev?.model ? normalizePowerShellModel(prev.model) : null;
     setModel((m) =>
       !prev || same(m, prevModel)
@@ -292,7 +287,7 @@ export function PowerShellPage({ fileId }: { fileId: PowerShellFileId }) {
         : m,
     );
     setRaw((r) => (!prev || r === prev.content ? view.content : r));
-  }, [view]);
+  }
 
   const readOnly = view?.readOnly;
   const effectiveMode: Mode = view?.model && !readOnly ? mode : 'monaco';
