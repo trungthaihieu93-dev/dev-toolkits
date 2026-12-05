@@ -88,6 +88,14 @@ describe('resolveContext on Windows', () => {
     expect(win({ elevated: false, interactiveUser: 'bob' }).isRoot).toBe(false);
   });
 
+  it('fails closed when elevated and the signed-in user is unknown', () => {
+    expect(() => win({ elevated: true, probeFailed: true })).toThrow(
+      'the signed-in user could not be determined',
+    );
+    // A normal terminal installs only for itself, so the probe does not matter.
+    expect(win({ elevated: false, probeFailed: true }).isRoot).toBe(false);
+  });
+
   it('rejects --user', () => {
     expect(() => win({ elevated: false }, 'bob')).toThrow(
       '--user is not supported on Windows',

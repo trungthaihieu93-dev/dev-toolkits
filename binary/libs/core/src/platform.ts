@@ -16,10 +16,18 @@ export interface Distro {
   codename?: string;
 }
 
+/** CPU architectures the macOS and Windows installers download for. */
+export type Arch = 'amd64' | 'arm64';
+
 /** Where the CLI runs: OS, CPU architecture and package manager. */
 export interface Platform {
   os: Os;
-  arch: 'amd64' | 'arm64';
+  /**
+   * `other` only on Linux, where most installers use the distribution's
+   * packages and do not care; those that download CPU-specific binaries
+   * resolve it themselves.
+   */
+  arch: Arch | 'other';
   /** Package manager installers use; undefined on Linux without apt, dnf or pacman. */
   pm?: PackageManager;
   /** Linux only. */
@@ -90,7 +98,17 @@ export interface DetectPlatformDeps {
   hasCommand?: (cmd: string) => boolean;
 }
 
-/** Detect the platform; throws on an unsupported OS or architecture. */
+/** The platform's CPU for a download; throws for a CPU without one. */
+export function knownArch(platform: Platform): Arch {
+  if (platform.arch === 'other')
+    throw new Error('unsupported architecture for this download');
+  return platform.arch;
+}
+
+/**
+ * Detect the platform; throws on an unsupported OS, or an unsupported CPU on
+ * macOS and Windows (on Linux an unknown CPU is `other`).
+ */
 export function detectPlatform(deps: DetectPlatformDeps = {}): Platform {
   const nodePlatform = deps.platform ?? process.platform;
   const os = osFromNode(nodePlatform);
@@ -98,9 +116,17 @@ export function detectPlatform(deps: DetectPlatformDeps = {}): Platform {
     throw new Error(
       `unsupported operating system: ${nodePlatform} (dev-toolchain runs on Linux, macOS and Windows)`,
     );
-  const cpu = deps.machine === undefined ? arch() : arch(deps.machine);
-  if (os === 'macos') return { os, arch: cpu, pm: 'brew' };
-  if (os === 'windows') return { os, arch: cpu, pm: 'winget' };
+  const cpuOf = () =>
+    deps.machine === undefined ? arch() : arch(deps.machine);
+  if (os === 'macos') return { os, arch: cpuOf(), pm: 'brew' };
+  if (os === 'windows') return { os, arch: cpuOf(), pm: 'winget' };
+
+  let cpu: Platform['arch'];
+  try {
+    cpu = cpuOf();
+  } catch {
+    cpu = 'other';
+  }
 
   let release: Record<string, string> = {};
   try {

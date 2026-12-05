@@ -24,9 +24,9 @@ export function psQuote(value: string): string {
  * - Invoke-Native: run a native command and fail on a non-zero exit code,
  *   which $ErrorActionPreference does not do in 5.1. Never redirect a native
  *   command's stderr (2>&1): in 5.1 that turns its lines into errors.
- * - Update-SessionPath: reload PATH from the registry (Machine + User) and
- *   keep this session's own entries, so tools installed by an earlier step
- *   are found.
+ * - Update-SessionPath: reload the user and machine environment and PATH
+ *   from the registry, expanding %VAR% entries, and keep this session's own
+ *   entries, so tools installed by an earlier step are found.
  */
 export const PS_PRELUDE = [
   "$ErrorActionPreference = 'Stop'",
@@ -39,9 +39,20 @@ export const PS_PRELUDE = [
   '  & $cmd @rest',
   '  if ($LASTEXITCODE -ne 0) { throw "$cmd exited with code $LASTEXITCODE" }',
   '}',
+  // Variables first (user values win, machine values fill gaps), so PATH
+  // entries such as %NVM_HOME% or %JAVA_HOME%\bin that an earlier step
+  // created can be expanded: Windows never expands %VAR% while looking up a
+  // command on PATH.
   'function Update-SessionPath {',
+  "  foreach ($scope in 'Machine', 'User') {",
+  '    $vars = [Environment]::GetEnvironmentVariables($scope)',
+  '    foreach ($name in $vars.Keys) {',
+  "      if ($name -eq 'Path') { continue }",
+  '      if ($scope -eq \'User\' -or -not (Test-Path -LiteralPath "Env:$name")) { Set-Item -LiteralPath "Env:$name" -Value $vars[$name] }',
+  '    }',
+  '  }',
   "  $parts = @([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User'), $env:Path) -join ';'",
-  "  $env:Path = (($parts -split ';') | Where-Object { $_ } | Select-Object -Unique) -join ';'",
+  "  $env:Path = (($parts -split ';') | Where-Object { $_ } | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_) } | Select-Object -Unique) -join ';'",
   '}',
   'Update-SessionPath',
   'Set-Location -LiteralPath $HOME',

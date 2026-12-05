@@ -1,3 +1,4 @@
+import { knownArch } from '@dev-toolchain/core';
 import { addUserPath, psQuote } from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../../options';
 import type { InstallContext, Installer } from '../../types';
@@ -80,7 +81,7 @@ export const javaWindows: Installer = {
     for (const v of jdks) {
       ic.logger.log(`Installing Eclipse Temurin JDK ${v}`);
       await ic.runner.asUser(
-        temurinJdk(v, ic.platform.arch),
+        temurinJdk(v, knownArch(ic.platform)),
         `install Temurin JDK ${v}`,
       );
     }

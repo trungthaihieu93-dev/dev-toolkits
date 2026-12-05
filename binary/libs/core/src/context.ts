@@ -26,6 +26,8 @@ export interface WindowsIdentity {
   elevated: boolean;
   /** Owner of explorer.exe in this session: the signed-in user; undefined without a desktop. */
   interactiveUser?: string;
+  /** The signed-in user could not be determined (WMI error). */
+  probeFailed?: boolean;
 }
 
 export interface ResolveContextOptions {
@@ -102,10 +104,13 @@ const IDENTITY_SCRIPT = [
   '$id = [Security.Principal.WindowsIdentity]::GetCurrent()',
   '$elevated = ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)',
   '$session = (Get-Process -Id $PID).SessionId',
-  '$explorer = Get-CimInstance Win32_Process -Filter "Name=\'explorer.exe\' AND SessionId=$session" | Select-Object -First 1',
   "$owner = ''",
-  'if ($explorer) { $owner = (Invoke-CimMethod -InputObject $explorer -MethodName GetOwner).User }',
-  '"$elevated|$owner"',
+  "$probe = 'ok'",
+  'try {',
+  '  $explorer = Get-CimInstance Win32_Process -Filter "Name=\'explorer.exe\' AND SessionId=$session" -ErrorAction Stop | Select-Object -First 1',
+  '  if ($explorer) { $owner = (Invoke-CimMethod -InputObject $explorer -MethodName GetOwner -ErrorAction Stop).User }',
+  "} catch { $probe = 'failed' }",
+  '"$elevated|$owner|$probe"',
 ].join('\n');
 
 /** Ask PowerShell whether this process is elevated and who is signed in. */
@@ -114,10 +119,11 @@ export function probeWindowsIdentity(): WindowsIdentity {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   }).trim();
-  const [elevated, owner] = out.split('|');
+  const [elevated, owner, probe] = out.split('|');
   return {
     elevated: elevated === 'True',
     interactiveUser: owner || undefined,
+    probeFailed: probe !== 'ok',
   };
 }
 
@@ -167,6 +173,10 @@ function resolveWindowsContext(opts: ResolveContextOptions): Context {
     );
   const info = (opts.userInfo ?? osUserInfo)();
   const id = (opts.windowsIdentity ?? probeWindowsIdentity)();
+  if (id.elevated && id.probeFailed)
+    throw new ContextUsageError(
+      "this terminal is elevated, but the signed-in user could not be determined; run from your own account's elevated terminal, or from a normal one",
+    );
   if (
     id.elevated &&
     id.interactiveUser &&

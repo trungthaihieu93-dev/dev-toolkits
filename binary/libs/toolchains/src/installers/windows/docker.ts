@@ -1,3 +1,4 @@
+import { knownArch } from '@dev-toolchain/core';
 import { wingetInstall } from '@dev-toolchain/core';
 import {
   installGithubBinaryWindows,
@@ -60,7 +61,7 @@ async function installAddon(ic: InstallContext, name: string): Promise<void> {
   });
   const { asset, checksums, innerPath } = spec.assets(
     tag.replace(/^v/, ''),
-    ic.platform.arch,
+    knownArch(ic.platform),
   );
   const base = `https://github.com/${spec.repo}/releases/download/${tag}`;
   await ic.runner.asUser(

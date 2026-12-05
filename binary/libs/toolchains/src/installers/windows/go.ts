@@ -1,3 +1,4 @@
+import { knownArch } from '@dev-toolchain/core';
 import { addUserPath, psQuote } from '@dev-toolchain/core';
 import {
   installGithubBinaryWindows,
@@ -39,7 +40,7 @@ async function golangciLintScript(ic: InstallContext): Promise<string> {
     { onWarn: (message) => ic.warn(`go: ${message}`) },
   );
   const version = tag.replace(/^v/, '');
-  const name = `golangci-lint-${version}-windows-${ic.platform.arch}`;
+  const name = `golangci-lint-${version}-windows-${knownArch(ic.platform)}`;
   const base = `https://github.com/golangci/golangci-lint/releases/download/${tag}`;
   return [
     installGithubBinaryWindows({
@@ -63,7 +64,7 @@ export const goWindows: Installer = {
 
     ic.logger.log('Installing Go (latest)');
     await ic.runner.asUser(
-      goInstallScript(ic.platform.arch),
+      goInstallScript(knownArch(ic.platform)),
       'go: download + install',
     );
     for (const name of addons) {

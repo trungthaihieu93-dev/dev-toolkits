@@ -6,7 +6,12 @@ import {
   WINGET_OK_CODES,
   wingetInstall,
 } from './packages';
-import { powershellHost, powershellSyntaxErrors } from './powershell';
+import {
+  powershellArgs,
+  powershellHost,
+  powershellSyntaxErrors,
+  windowsScript,
+} from './powershell';
 import { aptInstall } from './shell';
 
 const hasBash =
@@ -73,8 +78,37 @@ describe('wingetInstall', () => {
       "--id 'Docker.DockerDesktop' --exact --scope machine",
     );
     expect(script).toContain(`@(${WINGET_OK_CODES.join(', ')})`);
-    expect(script.endsWith('Update-SessionPath')).toBe(true);
+    expect(script).toContain(
+      ['Update-SessionPath', 'if ($wingetFailed.Count -gt 0) { throw'].join(
+        '\n',
+      ),
+    );
   });
+
+  it.runIf(process.platform === 'win32')(
+    'tries every package, then fails the step naming the ones that failed',
+    () => {
+      // A function named winget shadows the real one: A fails, B is already installed.
+      const stub = [
+        '$global:tried = @()',
+        'function winget { $id = $args[2]; $global:tried += $id; $global:LASTEXITCODE = $(if ($id -eq "A.Fail") { 1 } else { -1978335135 }) }',
+      ].join('\n');
+      const out = spawnSync(
+        'powershell.exe',
+        powershellArgs(
+          windowsScript(
+            `${stub}\ntry { ${wingetInstall([{ id: 'A.Fail' }, { id: 'B.Ok' }])} } finally { Write-Output "tried: $($global:tried -join ',')" }`,
+          ),
+        ),
+        { encoding: 'utf8' },
+      );
+      expect(out.status).toBe(1);
+      expect(out.stdout).toContain('tried: A.Fail,B.Ok');
+      expect(out.stderr + out.stdout).toContain(
+        'winget could not install: A.Fail',
+      );
+    },
+  );
 
   it('rejects ids that are not plain winget ids', () => {
     expect(() => wingetInstall([{ id: "x'; Remove-Item C:\\" }])).toThrow(

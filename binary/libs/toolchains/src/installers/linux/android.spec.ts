@@ -17,14 +17,16 @@ import type { Choices } from '../../types';
 import { CMDLINE_TOOLS_FALLBACK, LICENSE_ERROR, androidLinux } from './android';
 import { android } from '../../toolchains/android';
 
-const hasBash = (() => {
-  try {
-    execFileSync('bash', ['-c', 'true']);
-    return true;
-  } catch {
-    return false;
-  }
-})();
+const hasBash =
+  process.platform !== 'win32' &&
+  (() => {
+    try {
+      execFileSync('bash', ['-c', 'true']);
+      return true;
+    } catch {
+      return false;
+    }
+  })();
 
 const silent: Logger = {
   log: () => undefined,

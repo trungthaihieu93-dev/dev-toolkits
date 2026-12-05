@@ -1,4 +1,4 @@
-import { psQuote, wingetInstall } from '@dev-toolchain/core';
+import { knownArch, psQuote, wingetInstall } from '@dev-toolchain/core';
 import { choiceBool, choiceList } from '../../options';
 import type { Installer } from '../../types';
 import { tryAddon } from '../shared';
@@ -11,12 +11,15 @@ export const PYTHON_WINGET_ID = 'Python.Python.3.14';
  * The per-user CPython by path: `python` on PATH may be the Microsoft Store
  * alias in WindowsApps, which opens the Store instead of running Python.
  */
-const PY =
-  "$py = Join-Path $env:LOCALAPPDATA 'Programs\\Python\\Python314\\python.exe'";
+function pyPath(arch: 'amd64' | 'arm64'): string {
+  const folder = arch === 'arm64' ? 'Python314-arm64' : 'Python314';
+  return `$py = Join-Path $env:LOCALAPPDATA 'Programs\\Python\\${folder}\\python.exe'`;
+}
 
 /** Windows installer of `python`; metadata and options in toolchains/python.ts. */
 export const pythonWindows: Installer = {
   async install(ic, choices) {
+    const PY = pyPath(knownArch(ic.platform));
     const withUv = choiceBool(choices, 'uv');
     const withPipx = choiceBool(choices, 'pipx');
     const addons = choiceList(choices, 'addons');

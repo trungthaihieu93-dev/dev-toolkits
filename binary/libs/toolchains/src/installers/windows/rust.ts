@@ -1,3 +1,4 @@
+import { knownArch } from '@dev-toolchain/core';
 import { psQuote } from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../../options';
 import type { Installer } from '../../types';
@@ -53,7 +54,7 @@ export const rustWindows: Installer = {
 
     ic.logger.log('Installing Rust via rustup');
     await ic.runner.asUser(
-      rustupScript(ic.platform.arch, toolchain, components),
+      rustupScript(knownArch(ic.platform), toolchain, components),
       'rust: rustup',
     );
     for (const name of addons) {

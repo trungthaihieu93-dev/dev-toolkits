@@ -1,3 +1,4 @@
+import { knownArch } from '@dev-toolchain/core';
 import { addUserPath, psQuote } from '@dev-toolchain/core';
 import { choiceList, choiceString } from '../../options';
 import type { Installer } from '../../types';
@@ -92,7 +93,7 @@ export const androidWindows: Installer = {
 
     ic.logger.log(`Installing Temurin JDK ${SDK_JDK} for sdkmanager`);
     await ic.runner.asUser(
-      temurinJdk(SDK_JDK, ic.platform.arch),
+      temurinJdk(SDK_JDK, knownArch(ic.platform)),
       'install JDK for the Android SDK',
     );
 
@@ -128,7 +129,7 @@ export const androidWindows: Installer = {
     for (const addon of addons) {
       await tryAddon(ic, `android add-on ${addon}`, () =>
         ic.runner.asUser(
-          addonScript(addon, ic.platform.arch),
+          addonScript(addon, knownArch(ic.platform)),
           ADDON_LABELS[addon] ?? `android: ${addon}`,
         ),
       );

@@ -25,9 +25,13 @@ if (-not $jdk) { throw 'no Temurin 17 JDK for Windows' }
     $top = @(Get-ChildItem -LiteralPath $x)
     $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
     $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\Temurin\\jdk-17')
-    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-    Move-Item -LiteralPath $src -Destination $dest
+    $new = "$dest.new"; $old = "$dest.old"
+    foreach ($p in $new, $old) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+    Copy-Item -LiteralPath $src -Destination $new -Recurse
+    if (Test-Path -LiteralPath $dest) { Rename-Item -LiteralPath $dest -NewName (Split-Path -Leaf $old) }
+    Rename-Item -LiteralPath $new -NewName (Split-Path -Leaf $dest)
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
   } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
   }
@@ -50,9 +54,13 @@ if (-not $jdk) { throw 'no Temurin 17 JDK for Windows' }
     $top = @(Get-ChildItem -LiteralPath $x)
     $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
     $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Android\\Sdk\\cmdline-tools\\latest')
-    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-    Move-Item -LiteralPath $src -Destination $dest
+    $new = "$dest.new"; $old = "$dest.old"
+    foreach ($p in $new, $old) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+    Copy-Item -LiteralPath $src -Destination $new -Recurse
+    if (Test-Path -LiteralPath $dest) { Rename-Item -LiteralPath $dest -NewName (Split-Path -Leaf $old) }
+    Rename-Item -LiteralPath $new -NewName (Split-Path -Leaf $dest)
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
   } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
   }
@@ -215,17 +223,19 @@ exports[`Windows installers > cpp 1`] = `
     {
       "as": "root",
       "label": "cpp: packages",
-      "script": "& winget install --id 'LLVM.LLVM' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
-if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: LLVM.LLVM' }
+      "script": "$wingetFailed = @()
+& winget install --id 'LLVM.LLVM' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { $wingetFailed += 'LLVM.LLVM' }
 & winget install --id 'Kitware.CMake' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
-if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Kitware.CMake' }
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { $wingetFailed += 'Kitware.CMake' }
 & winget install --id 'Ninja-build.Ninja' --exact --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
-if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Ninja-build.Ninja' }
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { $wingetFailed += 'Ninja-build.Ninja' }
 & winget install --id 'mesonbuild.meson' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
-if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: mesonbuild.meson' }
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { $wingetFailed += 'mesonbuild.meson' }
 & winget install --id 'Ccache.Ccache' --exact --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
-if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Ccache.Ccache' }
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { $wingetFailed += 'Ccache.Ccache' }
 Update-SessionPath
+if ($wingetFailed.Count -gt 0) { throw "winget could not install: $($wingetFailed -join ', ')" }
 $vswhere = Join-Path \${env:ProgramFiles(x86)} 'Microsoft Visual Studio\\Installer\\vswhere.exe'
 if (-not ((Test-Path -LiteralPath $vswhere) -and (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath))) {
   Write-Warning 'cpp: no MSVC build tools found; install Visual Studio Build Tools with the C++ workload: winget install --id Microsoft.VisualStudio.2022.BuildTools --exact --override "--wait --quiet --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"'
@@ -235,9 +245,11 @@ Invoke-Native clang --version",
     {
       "as": "root",
       "label": "cpp: cppcheck",
-      "script": "& winget install --id 'Cppcheck.Cppcheck' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
-if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Cppcheck.Cppcheck' }
-Update-SessionPath",
+      "script": "$wingetFailed = @()
+& winget install --id 'Cppcheck.Cppcheck' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { $wingetFailed += 'Cppcheck.Cppcheck' }
+Update-SessionPath
+if ($wingetFailed.Count -gt 0) { throw "winget could not install: $($wingetFailed -join ', ')" }",
     },
     {
       "as": "user",
@@ -286,9 +298,11 @@ exports[`Windows installers > docker 1`] = `
     {
       "as": "root",
       "label": "docker: Docker Desktop",
-      "script": "& winget install --id 'Docker.DockerDesktop' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
-if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Docker.DockerDesktop' }
+      "script": "$wingetFailed = @()
+& winget install --id 'Docker.DockerDesktop' --exact --scope machine --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { $wingetFailed += 'Docker.DockerDesktop' }
 Update-SessionPath
+if ($wingetFailed.Count -gt 0) { throw "winget could not install: $($wingetFailed -join ', ')" }
 if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { Write-Warning 'Docker Desktop needs WSL 2: run wsl --install, then restart' }
 Write-Output 'Start Docker Desktop once to finish its setup; docker is available in new terminals.'",
     },
@@ -536,9 +550,13 @@ Write-Output "Installing $($rel.version) ($($file.arch))"
     $top = @(Get-ChildItem -LiteralPath $x)
     $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
     $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\Go')
-    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-    Move-Item -LiteralPath $src -Destination $dest
+    $new = "$dest.new"; $old = "$dest.old"
+    foreach ($p in $new, $old) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+    Copy-Item -LiteralPath $src -Destination $new -Recurse
+    if (Test-Path -LiteralPath $dest) { Rename-Item -LiteralPath $dest -NewName (Split-Path -Leaf $old) }
+    Rename-Item -LiteralPath $new -NewName (Split-Path -Leaf $dest)
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
   } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
   }
@@ -664,9 +682,13 @@ if (-not $jdk) { throw 'no Temurin 21 JDK for Windows' }
     $top = @(Get-ChildItem -LiteralPath $x)
     $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
     $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\Temurin\\jdk-21')
-    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-    Move-Item -LiteralPath $src -Destination $dest
+    $new = "$dest.new"; $old = "$dest.old"
+    foreach ($p in $new, $old) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+    Copy-Item -LiteralPath $src -Destination $new -Recurse
+    if (Test-Path -LiteralPath $dest) { Rename-Item -LiteralPath $dest -NewName (Split-Path -Leaf $old) }
+    Rename-Item -LiteralPath $new -NewName (Split-Path -Leaf $dest)
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
   } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
   }
@@ -719,9 +741,13 @@ Write-Output "Maven $mv"
     $top = @(Get-ChildItem -LiteralPath $x)
     $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
     $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\maven')
-    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-    Move-Item -LiteralPath $src -Destination $dest
+    $new = "$dest.new"; $old = "$dest.old"
+    foreach ($p in $new, $old) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+    Copy-Item -LiteralPath $src -Destination $new -Recurse
+    if (Test-Path -LiteralPath $dest) { Rename-Item -LiteralPath $dest -NewName (Split-Path -Leaf $old) }
+    Rename-Item -LiteralPath $new -NewName (Split-Path -Leaf $dest)
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
   } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
   }
@@ -763,9 +789,13 @@ Invoke-Native mvn -version",
     $top = @(Get-ChildItem -LiteralPath $x)
     $src = if ($top.Count -eq 1 -and $top[0].PSIsContainer) { $top[0].FullName } else { $x }
     $dest = [Environment]::ExpandEnvironmentVariables('%LOCALAPPDATA%\\Programs\\gradle')
-    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-    Move-Item -LiteralPath $src -Destination $dest
+    $new = "$dest.new"; $old = "$dest.old"
+    foreach ($p in $new, $old) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+    Copy-Item -LiteralPath $src -Destination $new -Recurse
+    if (Test-Path -LiteralPath $dest) { Rename-Item -LiteralPath $dest -NewName (Split-Path -Leaf $old) }
+    Rename-Item -LiteralPath $new -NewName (Split-Path -Leaf $dest)
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
   } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
   }
@@ -807,9 +837,11 @@ Invoke-Native bun --version",
     {
       "as": "user",
       "label": "nvm-bun: nvm-windows",
-      "script": "& winget install --id 'CoreyButler.NVMforWindows' --exact --scope user --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
-if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: CoreyButler.NVMforWindows' }
-Update-SessionPath",
+      "script": "$wingetFailed = @()
+& winget install --id 'CoreyButler.NVMforWindows' --exact --scope user --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { $wingetFailed += 'CoreyButler.NVMforWindows' }
+Update-SessionPath
+if ($wingetFailed.Count -gt 0) { throw "winget could not install: $($wingetFailed -join ', ')" }",
     },
     {
       "as": "root",
@@ -898,9 +930,11 @@ exports[`Windows installers > python 1`] = `
     {
       "as": "user",
       "label": "python: winget",
-      "script": "& winget install --id 'Python.Python.3.14' --exact --scope user --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
-if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { Write-Warning 'skipped: Python.Python.3.14' }
+      "script": "$wingetFailed = @()
+& winget install --id 'Python.Python.3.14' --exact --scope user --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+if ($LASTEXITCODE -ne 0 -and @(-1978335135, -1978335189) -notcontains $LASTEXITCODE) { $wingetFailed += 'Python.Python.3.14' }
 Update-SessionPath
+if ($wingetFailed.Count -gt 0) { throw "winget could not install: $($wingetFailed -join ', ')" }
 $py = Join-Path $env:LOCALAPPDATA 'Programs\\Python\\Python314\\python.exe'
 if (-not (Test-Path -LiteralPath $py)) { throw 'python.exe not found after the winget install' }
 Invoke-Native $py --version

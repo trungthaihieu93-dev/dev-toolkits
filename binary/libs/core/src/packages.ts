@@ -55,23 +55,27 @@ export function brewInstall(pkgs: readonly string[]): string {
 
 /**
  * winget installs (PowerShell), one package at a time, non-interactive and
- * with the source and package agreements accepted. A package that fails is
- * reported with a warning and skipped, like the apt fallback; "already
- * installed" counts as success. PATH is reloaded afterwards.
+ * with the source and package agreements accepted. Every package is tried;
+ * if any failed, the step fails afterwards and names them, so the toolchain
+ * is not reported as installed. "Already installed" counts as success. PATH
+ * is reloaded afterwards.
  */
 export function wingetInstall(pkgs: readonly WingetPackage[]): string {
   if (pkgs.length === 0)
     throw new Error('wingetInstall needs at least one package');
-  const lines: string[] = [];
+  const lines: string[] = ['$wingetFailed = @()'];
   for (const { id, scope = 'user' } of pkgs) {
     if (!WINGET_ID_RE.test(id))
       throw new Error(`invalid winget id: ${JSON.stringify(id)}`);
     lines.push(
       `& winget install --id ${psQuote(id)} --exact${scope === 'any' ? '' : ` --scope ${scope}`} --silent --accept-source-agreements --accept-package-agreements --disable-interactivity`,
-      `if ($LASTEXITCODE -ne 0 -and @(${WINGET_OK_CODES.join(', ')}) -notcontains $LASTEXITCODE) { Write-Warning ${psQuote(`skipped: ${id}`)} }`,
+      `if ($LASTEXITCODE -ne 0 -and @(${WINGET_OK_CODES.join(', ')}) -notcontains $LASTEXITCODE) { $wingetFailed += ${psQuote(id)} }`,
     );
   }
-  lines.push('Update-SessionPath');
+  lines.push(
+    'Update-SessionPath',
+    `if ($wingetFailed.Count -gt 0) { throw "winget could not install: $($wingetFailed -join ', ')" }`,
+  );
   return lines.join('\n');
 }
 

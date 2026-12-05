@@ -1,5 +1,6 @@
 import {
   detectPlatform,
+  knownArch,
   linuxPackageManager,
   osFromNode,
   parseDistro,
@@ -131,5 +132,21 @@ describe('detectPlatform', () => {
   it('detects the real host', () => {
     const p = detectPlatform();
     expect(['linux', 'macos', 'windows']).toContain(p.os);
+  });
+});
+
+describe('unknown CPUs', () => {
+  it('are "other" on Linux, so apt-only toolchains still work there', () => {
+    const p = detectPlatform({
+      platform: 'linux',
+      machine: 'armv7l',
+      osRelease: release('ID=raspbian\nID_LIKE=debian\n'),
+      hasCommand: only('apt-get'),
+    });
+    expect(p).toMatchObject({ arch: 'other', pm: 'apt' });
+    expect(() => knownArch(p)).toThrow('unsupported architecture');
+    expect(knownArch({ os: 'windows', arch: 'arm64', pm: 'winget' })).toBe(
+      'arm64',
+    );
   });
 });

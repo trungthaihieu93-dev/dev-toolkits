@@ -142,3 +142,23 @@ describe('Invoke-Native argument passing', () => {
     },
   );
 });
+
+describe('Update-SessionPath', () => {
+  it.runIf(process.platform === 'win32')(
+    'expands %VAR% PATH entries so commands under them are found',
+    () => {
+      // A PATH entry that names a variable, as nvm-windows and JAVA_HOME do.
+      const out = runPs(
+        windowsScript(
+          [
+            "$env:DT_TOOL_HOME = Join-Path ([IO.Path]::GetTempPath()) 'dt-tool-home'",
+            '$env:Path = "%DT_TOOL_HOME%\\bin;$env:Path"',
+            'Update-SessionPath',
+            "if (($env:Path -split ';') -contains (Join-Path $env:DT_TOOL_HOME 'bin')) { 'expanded' } else { 'raw' }",
+          ].join('\n'),
+        ),
+      );
+      expect(out).toEqual({ stdout: 'expanded', status: 0 });
+    },
+  );
+});

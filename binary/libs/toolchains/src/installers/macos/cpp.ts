@@ -1,3 +1,4 @@
+import { knownArch } from '@dev-toolchain/core';
 import { writeUserProfileBlock } from '@dev-toolchain/core';
 import { choiceList } from '../../options';
 import type { InstallContext, Installer } from '../../types';
@@ -140,7 +141,7 @@ export const cppMacos: Installer = {
       [
         XCODE_CLT_CHECK,
         brewStep(
-          cppPackagesMacos(compilers, build, ic.platform.arch),
+          cppPackagesMacos(compilers, build, knownArch(ic.platform)),
           ['clang --version | head -n1', ...versions].join('\n'),
         ),
       ].join('\n'),

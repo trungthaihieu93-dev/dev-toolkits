@@ -85,7 +85,7 @@ export function gradleInstallScript(
 
 /** Bash function: print the JDK directory of version $1 (Fedora/Arch/Temurin layouts). */
 const JDK_DIR_FN =
-  'jdk_dir() { for d in /usr/lib/jvm/java-"$1"-openjdk /usr/lib/jvm/java-"$1"-openjdk-* /usr/lib/jvm/temurin-"$1"-jdk*; do if [ -d "$d" ]; then echo "$d"; return 0; fi; done; return 1; }';
+  'jdk_dir() { for d in /usr/lib/jvm/java-"$1"-openjdk /usr/lib/jvm/java-"$1"-openjdk-* /usr/lib/jvm/temurin-"$1"-jdk*; do if [ -x "$d/bin/javac" ]; then echo "$d"; return 0; fi; done; return 1; }';
 
 /**
  * Root script for dnf and pacman: install the JDKs, warn per missing JDK,
@@ -112,8 +112,9 @@ function otherJdkInstallScript(
           '  if ! dnf install -y "java-$v-openjdk-devel"; then',
           `    printf '\\033[1;33m[warn]\\033[0m %s\\n' "java-$v-openjdk-devel is not packaged here; trying Eclipse Temurin $v (Adoptium repo)" >&2`,
           '    if dnf install -y adoptium-temurin-java-repository; then',
-          "      repo=$(sed -n 's/^\\[\\(.*\\)\\]$/\\1/p' $(rpm -ql adoptium-temurin-java-repository | grep '\\.repo$') | head -n1)",
-          '      dnf install -y --enablerepo="$repo" "temurin-$v-jdk" || true',
+          "      files=$(rpm -ql adoptium-temurin-java-repository | grep '\\.repo$' || true)",
+          '      repo=$([ -n "$files" ] && sed -n \'s/^\\[\\(.*\\)\\]$/\\1/p\' $files | head -n1)',
+          '      if [ -n "$repo" ]; then dnf install -y --enablerepo="$repo" "temurin-$v-jdk" || true; fi',
           '    fi',
           '  fi',
           'done',

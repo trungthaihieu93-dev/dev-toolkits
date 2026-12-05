@@ -197,3 +197,21 @@ describe.runIf(process.platform === 'win32')('installZip, run for real', () => {
     expect(existsSync(dest)).toBe(false);
   });
 });
+
+describe('python on Windows ARM64', () => {
+  it('looks for the per-user CPython in the -arm64 folder', async () => {
+    const runner = new RecordingRunner();
+    const ic = createInstallContext({
+      runner,
+      ctx: { isRoot: false, user: 'alice', home: 'C:\\Users\\alice' },
+      platform: { ...testPlatforms.windows, arch: 'arm64' },
+      logger,
+    });
+    await getToolchain('python')?.install(ic, {
+      uv: false,
+      pipx: false,
+      addons: [],
+    });
+    expect(runner.calls[0]?.script).toContain('Python314-arm64');
+  });
+});
