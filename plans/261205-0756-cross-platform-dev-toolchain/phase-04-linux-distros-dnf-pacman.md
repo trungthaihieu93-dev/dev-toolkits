@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Linux distros: dnf and pacman"
-status: pending
+status: completed
 priority: P2
 effort: "12h"
 dependencies: [3]
@@ -50,3 +50,9 @@ These amendments come from `reports/red-team-review.md`. Where they conflict wit
 - **dnf4 vs dnf5.** `config-manager --add-repo` (dnf4) and `config-manager addrepo --from-repofile=` (dnf5) differ, so detect with `dnf --version`. Docker's repo path differs per distro: `/linux/fedora/` for Fedora and `/linux/rhel/` for RHEL and its clones (`ID`/`ID_LIKE`).
 <!-- Updated: Validation Session 1 - full upgrade accepted, labelled in the review and needs -y or a confirmation -->
 - **pacman database.** Arch doesn't support partial upgrades, so `prepareSystem` runs `pacman -Syu --noconfirm` once. It is listed in the review as a full system upgrade, and installers then use `pacman -S --needed`.
+
+## Implementation notes
+- Package names were probed against Fedora mdapi and the Arch package search (no local containers); see `reports/linux-package-probe.md`. Fedora ships only its newest OpenJDKs, so other versions come from Eclipse Temurin through `adoptium-temurin-java-repository` with `--enablerepo` (the repo id is read from the package's `.repo` file).
+- File ownership changed slightly from the plan: `libs/core/src/shell.ts` gained `profileHookFiles(pm)` (Fedora hooks `/etc/bashrc` and `/etc/zshrc`), and the apt-only helpers `requireApt`/`hasAptProbe` were removed from `installers/shared.ts`.
+- `prepareLinux(pm)` and `BASE_PACKAGES` live in `installers/linux/packages.ts` for phase 7.
+- Verified in WSL (Ubuntu 26.04): all tests pass, including `bash -n` on every dnf and pacman script, and the apt dry-run is byte-identical. Real Fedora and Arch installs are left to the phase 9 container smoke jobs.
