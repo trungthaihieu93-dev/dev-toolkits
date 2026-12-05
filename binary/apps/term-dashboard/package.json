@@ -2,7 +2,7 @@
   "name": "dev-term-dashboard",
   "version": "0.1.0",
   "private": true,
-  "description": "Local web dashboard for terminal (Ghostty, Ptyxis, GNOME Terminal) and shell (bash, zsh) configuration on Linux.",
+  "description": "Local web dashboard for terminal (Ghostty, Ptyxis, GNOME Terminal, Windows Terminal) and shell (bash, zsh, PowerShell) configuration on Linux, macOS and Windows.",
   "type": "module",
   "bin": {
     "td": "main.js"
@@ -17,7 +17,9 @@
     "node": ">=22.13"
   },
   "os": [
-    "linux"
+    "linux",
+    "darwin",
+    "win32"
   ],
   "repository": {
     "type": "git",
