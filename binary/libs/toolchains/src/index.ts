@@ -17,3 +17,4 @@ export {
   type PrepareStep,
 } from './installers/linux/packages';
 export { prepareWindows } from './installers/windows/system';
+export { prepareMacos } from './installers/macos';

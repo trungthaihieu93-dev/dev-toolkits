@@ -7,7 +7,6 @@ import {
   BREW_SHELLENV,
   DryRunRunner,
   PosixRunner,
-  ProcessRunner,
   RecordingRunner,
   StepError,
   type SpawnFn,
@@ -83,12 +82,12 @@ describe('script wrappers', () => {
   );
 });
 
-describe('ProcessRunner as a normal user', () => {
+describe('PosixRunner as a normal user', () => {
   afterEach(() => vi.useRealTimers());
 
   it('runs user steps in a login bash shell', async () => {
     const { spawn, calls } = fakeSpawn();
-    await new ProcessRunner(user, { spawn }).asUser('echo hi', 'greet');
+    await new PosixRunner(user, { spawn }).asUser('echo hi', 'greet');
     expect(calls).toEqual([
       {
         command: 'bash',
@@ -100,7 +99,7 @@ describe('ProcessRunner as a normal user', () => {
 
   it('validates sudo once, then runs root steps through sudo bash -c', async () => {
     const { spawn, calls } = fakeSpawn();
-    const runner = new ProcessRunner(user, { spawn });
+    const runner = new PosixRunner(user, { spawn });
     await runner.asRoot('apt-get update', 'update');
     await runner.asRoot('true', 'second');
     runner.close();
@@ -122,7 +121,7 @@ describe('ProcessRunner as a normal user', () => {
   it('refreshes the sudo timestamp every 60s until closed', async () => {
     vi.useFakeTimers();
     const { spawn, calls } = fakeSpawn();
-    const runner = new ProcessRunner(user, { spawn });
+    const runner = new PosixRunner(user, { spawn });
     await runner.asRoot('true', 'step');
     calls.length = 0;
     vi.advanceTimersByTime(60_000);
@@ -147,7 +146,7 @@ describe('ProcessRunner as a normal user', () => {
       if (refreshThrows) throw new Error('spawn failed');
       return base(cmd, args, o);
     };
-    const runner = new ProcessRunner(user, { spawn });
+    const runner = new PosixRunner(user, { spawn });
     await runner.asRoot('true', 'step');
     vi.advanceTimersByTime(60_000);
     await Promise.resolve();
@@ -161,7 +160,7 @@ describe('ProcessRunner as a normal user', () => {
     const { spawn, calls } = fakeSpawn((c) =>
       c.args[0] === '-v' && !sudoOk ? 1 : 0,
     );
-    const runner = new ProcessRunner(user, { spawn });
+    const runner = new PosixRunner(user, { spawn });
     await expect(runner.asRoot('true', 'step')).rejects.toMatchObject({
       label: 'sudo authentication',
       exitCode: 1,
@@ -173,10 +172,10 @@ describe('ProcessRunner as a normal user', () => {
   });
 });
 
-describe('ProcessRunner as root', () => {
+describe('PosixRunner as root', () => {
   it('runs root steps with plain bash -c, no sudo', async () => {
     const { spawn, calls } = fakeSpawn();
-    await new ProcessRunner(root, { spawn }).asRoot('apt-get update', 'update');
+    await new PosixRunner(root, { spawn }).asRoot('apt-get update', 'update');
     expect(calls).toEqual([
       {
         command: 'bash',
@@ -188,7 +187,7 @@ describe('ProcessRunner as root', () => {
 
   it('runs user steps through runuser with the target env', async () => {
     const { spawn, calls } = fakeSpawn();
-    await new ProcessRunner(root, { spawn }).asUser('echo hi', 'greet');
+    await new PosixRunner(root, { spawn }).asUser('echo hi', 'greet');
     expect(calls).toEqual([
       {
         command: 'runuser',
@@ -269,10 +268,10 @@ describe('sanitizeEnv', () => {
       envs.push(o.env);
       return base(cmd, args, o);
     };
-    const asRoot = new ProcessRunner(root, { spawn, env: npxEnv });
+    const asRoot = new PosixRunner(root, { spawn, env: npxEnv });
     await asRoot.asRoot('true', 'r');
     await asRoot.asUser('true', 'u');
-    const asUser = new ProcessRunner(user, { spawn, env: npxEnv });
+    const asUser = new PosixRunner(user, { spawn, env: npxEnv });
     await asUser.asRoot('true', 'r');
     await asUser.asUser('true', 'u');
     asUser.close();
@@ -288,15 +287,15 @@ describe('sanitizeEnv', () => {
       env = o.env;
       return base(cmd, args, o);
     };
-    await new ProcessRunner(root, { spawn }).asRoot('true', 'r');
+    await new PosixRunner(root, { spawn }).asRoot('true', 'r');
     expect(env).toEqual(sanitizeEnv(process.env, 'linux'));
   });
 });
 
-describe('ProcessRunner failures', () => {
+describe('PosixRunner failures', () => {
   it('rejects with StepError carrying label and exit code', async () => {
     const { spawn } = fakeSpawn(() => 3);
-    const err = await new ProcessRunner(root, { spawn })
+    const err = await new PosixRunner(root, { spawn })
       .asRoot('false', 'install go')
       .catch((e) => e);
     expect(err).toBeInstanceOf(StepError);
@@ -307,14 +306,14 @@ describe('ProcessRunner failures', () => {
   it('reports spawn errors and signals', async () => {
     const { spawn } = fakeSpawn(() => new Error('spawn runuser ENOENT'));
     await expect(
-      new ProcessRunner(root, { spawn }).asUser('x', 'u'),
+      new PosixRunner(root, { spawn }).asUser('x', 'u'),
     ).rejects.toThrow('step failed: u (could not start: spawn runuser ENOENT)');
 
     const throwing: SpawnFn = () => {
       throw new Error('boom');
     };
     await expect(
-      new ProcessRunner(root, { spawn: throwing }).asRoot('x', 'r'),
+      new PosixRunner(root, { spawn: throwing }).asRoot('x', 'r'),
     ).rejects.toMatchObject({
       exitCode: null,
     });
@@ -325,7 +324,7 @@ describe('ProcessRunner failures', () => {
       return child;
     };
     await expect(
-      new ProcessRunner(root, { spawn: killed }).asRoot('x', 'r'),
+      new PosixRunner(root, { spawn: killed }).asRoot('x', 'r'),
     ).rejects.toThrow('step failed: r (killed by SIGINT)');
   });
 });

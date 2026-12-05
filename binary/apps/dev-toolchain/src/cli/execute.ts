@@ -11,6 +11,7 @@ import {
   BASE_PACKAGES as LINUX_BASE_PACKAGES,
   createInstallContext,
   prepareLinux,
+  prepareMacos,
   prepareWindows,
   type LinuxPackageManager,
   type ChoiceValue,
@@ -88,20 +89,27 @@ export function renderReview(plan: readonly PlannedToolchain[]): string {
  * Prepare the machine before any toolchain. Linux: refresh the package index
  * and install the base packages (apt as install-toolchains.sh did; without a
  * known package manager only curl is required, and the caller already
- * warned). Windows: check winget and install git per user. Throws when a
+ * warned). macOS: Xcode Command Line Tools and Homebrew, as the user.
+ * Windows: check winget and install git per user. Throws when a
  * step fails; a failing first step of several says which one.
  */
 export async function prepareSystem(
   runner: Runner,
   platform: Platform,
   curl: boolean,
+  yes = false,
 ): Promise<void> {
   if (platform.os === 'windows') {
     for (const step of prepareWindows())
       await runner.asUser(step.script, step.label);
     return;
   }
-  if (platform.os === 'macos') return;
+  if (platform.os === 'macos') {
+    // Homebrew runs as the user; -y lets its installer run non-interactively.
+    for (const step of prepareMacos({ yes }))
+      await runner.asUser(step.script, step.label);
+    return;
+  }
   const pm = platform.pm;
   if (pm !== 'apt' && pm !== 'dnf' && pm !== 'pacman') {
     if (!curl) throw new Error('curl is required');

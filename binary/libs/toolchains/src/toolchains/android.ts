@@ -14,7 +14,7 @@ export const android: ToolchainSpec = {
   id: 'android',
   label: 'Android SDK',
   description:
-    'JDK + cmdline-tools/platform-tools/build-tools -> /opt/android-sdk',
+    'Android SDK: JDK, cmdline-tools, platform-tools, build-tools, platforms',
   options: [
     {
       key: 'platforms',

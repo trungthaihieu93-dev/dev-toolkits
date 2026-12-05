@@ -11,7 +11,7 @@ export const flutter: ToolchainSpec = {
   id: 'flutter',
   label: 'Flutter SDK',
   description:
-    'Flutter (stable/beta) -> /opt/flutter + Linux desktop build tools',
+    'Flutter SDK (stable or beta channel) with its desktop build prerequisites',
   addonImplies: { 'android-sdk': 'android' },
   options: [
     {

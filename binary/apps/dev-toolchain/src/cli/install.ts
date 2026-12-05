@@ -32,7 +32,7 @@ import {
   type PromptFns,
 } from './prompts';
 
-/** A Runner that may hold resources (ProcessRunner's sudo refresh timer). */
+/** A Runner that may hold resources (PosixRunner's sudo refresh timer). */
 export type ClosableRunner = Runner & { close?(): void };
 
 /** Everything runInstall touches outside its arguments; main.ts wires the real ones. */
@@ -246,7 +246,7 @@ async function runSelected(
     logger.log('Dry run: printing the scripts, nothing is executed');
   logger.log(`Installing for user: ${ctx.user}`);
   try {
-    await prepareSystem(runner, platform, deps.hasCurl());
+    await prepareSystem(runner, platform, deps.hasCurl(), config.yes);
   } catch (error) {
     logger.error(errorMessage(error));
     return EXIT.failed;

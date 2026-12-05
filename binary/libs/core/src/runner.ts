@@ -248,11 +248,6 @@ export class PosixRunner implements Runner {
   }
 }
 
-/** @deprecated Use PosixRunner; kept until the CLI picks a runner per OS. */
-export const ProcessRunner = PosixRunner;
-/** @deprecated Use PosixRunnerOptions. */
-export type ProcessRunnerOptions = PosixRunnerOptions;
-
 /** Writable sink for dry-run output; process.stdout satisfies it. */
 export interface TextSink {
   write(chunk: string): unknown;
