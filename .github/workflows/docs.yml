@@ -11,7 +11,7 @@ on:
       - 'binary/tsconfig.base.json'
       - '.github/workflows/docs.yml'
   push:
-    branches: [main]
+    branches: [master]
     paths:
       - 'website/**'
       - 'binary/apps/dev-toolchain/**'
@@ -132,7 +132,9 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: ${{ env.WRANGLER_VERSION }}
-          command: pages deploy site --project-name=${{ env.PAGES_PROJECT }} --branch=${{ github.head_ref || github.ref_name }} --commit-dirty=true
+          # The Pages project's production branch is "main"; the repository's default
+          # branch is master, so master deploys to production under that name.
+          command: pages deploy site --project-name=${{ env.PAGES_PROJECT }} --branch=${{ github.ref_name == 'master' && 'main' || (github.head_ref || github.ref_name) }} --commit-dirty=true
 
       - name: Comment preview URL on the PR
         if: env.CF_TOKEN_SET == 'true' && github.event_name == 'pull_request'

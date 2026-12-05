@@ -7,7 +7,7 @@ on:
       - 'linux/**'
       - '.github/workflows/**'
   push:
-    branches: [main]
+    branches: [master]
     paths:
       - 'binary/**'
       - 'linux/**'
@@ -34,9 +34,9 @@ jobs:
     env:
       NX_NO_CLOUD: 'true'
       NX_DAEMON: 'false'
-      # PRs and pushes to main only check affected projects; a manual run
+      # PRs and pushes to master only check affected projects; a manual run
       # checks everything.
-      NX_AFFECTED: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+      NX_AFFECTED: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -73,7 +73,7 @@ jobs:
         if: env.NX_AFFECTED == 'true'
         uses: nrwl/nx-set-shas@v5
         with:
-          main-branch-name: main
+          main-branch-name: master
 
       - name: Lint, test, build, e2e (affected)
         if: env.NX_AFFECTED == 'true'
@@ -123,16 +123,54 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  os-matrix:
+    name: Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: binary
+    env:
+      NX_NO_CLOUD: 'true'
+      NX_DAEMON: 'false'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: binary/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Unit tests, then the bundles dry-run on the host OS (PowerShell
+      # scripts on Windows, Homebrew scripts on macOS).
+      - name: Lint, test, build, e2e
+        run: bun --bun nx run-many -t lint test build e2e
+
   node-compat:
-    name: Bundle on Node ${{ matrix.node }}
+    name: Bundle on Node ${{ matrix.node }} (${{ matrix.os }})
     needs: checks
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         # 22.13.0 is the engines.node floor of the published package.
         node: ['22.13.0', '24']
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/setup-node@v7
         with:
@@ -168,12 +206,22 @@ jobs:
         run: node package/main.js --all --defaults -y --dry-run
 
   smoke:
-    name: Real install smoke (ubuntu:24.04, root --user)
+    name: Real install smoke (${{ matrix.image }}, root --user)
     needs: checks
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    container: ubuntu:24.04
+    timeout-minutes: 30
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # apt, dnf and pacman.
+        image: ['ubuntu:24.04', 'fedora:latest', 'archlinux:latest']
     steps:
+      - name: Prepare the image (useradd, tar for setup-node)
+        run: |
+          if command -v dnf >/dev/null; then dnf install -y shadow-utils tar gzip xz; fi
+          if command -v pacman >/dev/null; then pacman -Sy --noconfirm --needed tar gzip; fi
+
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -190,15 +238,69 @@ jobs:
       - name: Create non-root target user
         run: useradd -m -s /bin/bash tester
 
-      - name: Install go and cpp for tester
+      - name: Install go, cpp and python for tester
         working-directory: /tmp
-        run: node package/main.js --only go,cpp --defaults -y --user tester
+        run: node package/main.js --only go,cpp,python --defaults -y --user tester
 
       - name: Assert toolchains work
         run: |
           /usr/local/go/bin/go version
           gcc --version
           clang --version
+          python3 --version
+          /home/tester/.local/bin/uv --version
+
+  smoke-desktop:
+    name: Real install smoke (${{ matrix.os }})
+    needs: checks
+    # Hosted macOS and Windows minutes are expensive: run on master, on a
+    # manual run, or on a pull request labelled "smoke".
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'smoke')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: ${{ runner.temp }}/package-artifact
+
+      - name: Extract package
+        working-directory: ${{ runner.temp }}
+        run: tar -xzf package-artifact/*.tgz
+
+      # Hosted runners already ship Go and Python, so assert on the paths
+      # dev-toolchain installs to, not only on versions.
+      - name: Install go and python
+        working-directory: ${{ runner.temp }}
+        run: node package/main.js --only go,python --defaults -y
+
+      - name: Assert toolchains work (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          prefix=$(brew --prefix)
+          "$prefix/bin/go" version
+          "$prefix/bin/python3" --version
+          "$HOME/.local/bin/uv" --version
+
+      - name: Assert toolchains work (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "$env:LOCALAPPDATA\Programs\Go\bin\go.exe" version
+          & "$env:LOCALAPPDATA\Programs\Python\Python314\python.exe" --version
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if ($userPath -notlike '*Programs\Go\bin*') { throw 'Go is not on the user PATH' }
 
   # term-dashboard (td) lint, test, build and e2e run in `checks` with the
   # rest of the workspace, whose libs td shares, so they do gate the release.
@@ -386,11 +488,11 @@ jobs:
           echo "ok: td stopped on SIGTERM with a connection open"
 
   release:
-    name: Publish to npm (new version on main)
+    name: Publish to npm (new version on master)
     # Releasing = bump apps/dev-toolchain/package.json in a PR and merge.
     # Publishes the tarball the checks job built and every job above tested.
-    needs: [checks, node-compat, smoke]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [checks, os-matrix, node-compat, smoke, smoke-desktop]
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -424,11 +526,19 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Package version: $version"
 
+      # A new package name is "not on npm" for every version, so the first
+      # dev-toolchain publish is a maintainer action: remove "private", publish
+      # with NPM_TOKEN, then configure the trusted publisher (see AGENTS.md).
       - name: Check whether this version is already on npm
         id: existing
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          if [ "$(node -p "require('./binary/apps/dev-toolchain/package.json').private === true")" = true ]; then
+            echo "::notice::dev-toolchain is private; nothing to publish."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if published=$(npm view "dev-toolchain@$VERSION" version 2>/dev/null) && [ "$published" = "$VERSION" ]; then
             echo "::notice::dev-toolchain@$VERSION is already on npm; nothing to publish."
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -493,7 +603,7 @@ jobs:
           echo "::error::dev-toolchain@$VERSION did not appear on npm within 2 minutes."
           exit 1
 
-      # Runs on every main release run, so a tag missed earlier is added later.
+      # Runs on every master release run, so a tag missed earlier is added later.
       - name: Tag the release
         env:
           VERSION: ${{ steps.version.outputs.version }}
